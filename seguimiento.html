@@ -219,6 +219,7 @@
     .motion-pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
     .motion-pill.moving { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
     .motion-pill.parked { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .motion-pill.nosignal { background: rgba(239, 68, 68, 0.12); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
     .fleet-card-stats { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); }
     .fleet-card-stats strong { color: var(--text-primary); }
 
@@ -232,8 +233,9 @@
     .metric-value { font-size: 19px; font-weight: 700; color: var(--text-primary); }
     .metric-sub { font-size: 11px; color: var(--text-muted); }
     .battery-bar { width: 100%; height: 5px; background: #0b111e; border-radius: 999px; overflow: hidden; margin-top: 4px; }
-    .battery-fill { height: 100%; width: 0%; background: var(--accent-green); border-radius: 999px; transition: width 0.3s ease; }
+    .battery-fill { height: 100%; width: 0%; background: var(--accent-green); border-radius: 999px; transition: width 0.3s ease, background-color 0.3s ease; }
 
+    .stops-section { display: flex; flex-direction: column; flex: 1; }
     .stops-header-badge {
       background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3);
       font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700;
@@ -326,12 +328,12 @@
       .app-layout { display: block; height: calc(100vh - 58px); width: 100vw; }
       .mobile-tabs { display: grid; }
       .map-section, .sidebar { height: calc(100vh - 58px); width: 100vw; border: none; }
-      body[data-mobile-tab="map"] .sidebar { display: none; }
+      body[data-mobile-tab="map"] .sidebar { display: none !important; }
       body[data-mobile-tab="fleet"] .map-section,
-      body[data-mobile-tab="stops"] .map-section { display: none; }
-      body[data-mobile-tab="fleet"] .stops-section { display: none; }
+      body[data-mobile-tab="stops"] .map-section { display: none !important; }
+      body[data-mobile-tab="fleet"] .stops-section { display: none !important; }
       body[data-mobile-tab="stops"] .fleet-section,
-      body[data-mobile-tab="stops"] .metrics-section { display: none; }
+      body[data-mobile-tab="stops"] .metrics-section { display: none !important; }
       .toast-container { bottom: 68px; left: 10px; right: 10px; max-width: none; }
       .map-overlay-top { top: 8px; left: 8px; right: 8px; }
       .map-badge { padding: 6px 10px; font-size: 11.5px; }
@@ -428,7 +430,7 @@
           </div>
         </section>
 
-        <section class="stops-section" style="display:flex; flex-direction:column; flex:1;">
+        <section class="stops-section">
           <div class="section-title">
             <span>Detenciones (&lt;40 m, &gt;3 min)</span>
             <span class="stops-header-badge" id="stopsCountBadge">0</span>
@@ -479,7 +481,7 @@
         <button type="button" class="modal-close" id="btnCloseCierreMes">&times;</button>
       </div>
       <p class="modal-desc">
-        Primero descarga el respaldo completo del mes (<strong>CSV de entregas</strong>, <strong>CSV de GPS</strong> y <strong>ZIP con fotos</strong>). Luego se habilita el borrado.
+        Primero descarga el respaldo completo del mes (<strong>CSV de entregas</strong>, <strong>CSV de GPS</strong> y <strong>ZIP con fotos renombradas a CEDIBLE_XXXXXX.JPG</strong>). Luego se habilita el borrado.
       </p>
       <div class="date-input-wrap">
         <label for="cierreMonthInput">Mes:</label>
@@ -520,6 +522,7 @@
     const BODEGA_COORDS = [-33.5492, -70.7082];
     const STOP_RADIUS_METERS = 40;
     const STOP_MIN_DURATION_MS = 3 * 60 * 1000;
+    const NO_SIGNAL_THRESHOLD_MS = 3 * 60 * 1000;
     const FLEET_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316'];
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -537,6 +540,7 @@
     let showHeatmap = true;
     let heatLayer = null;
     const osrmTimers = new Map();
+    const osrmChunkCache = new Map();
 
     // =========================================================================
     // MAPA LEAFLET
@@ -611,6 +615,10 @@
     function formatDisplayDateFromStr(dateStr) { const [y, m, d] = dateStr.split('-'); return `${d}-${m}-${y}`; }
     function formatTime(iso) { return timeFormatter.format(new Date(iso)); }
     function formatDate(iso) { return dateFormatter.format(new Date(iso)); }
+    function isNoSignal(iso) {
+      if (!isLiveMode || !iso) return false;
+      return (Date.now() - new Date(iso).getTime()) > NO_SIGNAL_THRESHOLD_MS;
+    }
     function escapeHtml(str) { return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function csvEscape(v) { const s = v === null || v === undefined ? '' : String(v); return (s.includes(';') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s; }
     function hexToRgba(hex, alpha) { const n = parseInt(hex.replace('#',''), 16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${alpha})`; }
@@ -647,30 +655,63 @@
       a.href = url; a.download = filename; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
+    function applyBatteryBarStyle(fillEl, battVal) {
+      const pct = battVal !== null ? Math.max(0, Math.min(100, battVal)) : 0;
+      fillEl.style.width = `${pct}%`;
+      if (battVal === null) fillEl.style.background = 'var(--text-muted)';
+      else if (battVal <= 20) fillEl.style.background = 'var(--accent-red)';
+      else if (battVal <= 45) fillEl.style.background = 'var(--accent-amber)';
+      else fillEl.style.background = 'var(--accent-green)';
+    }
 
     // =========================================================================
-    // AJUSTE DE RUTA A LAS CALLES (OSRM)
+    // AJUSTE DE RUTA A LAS CALLES (OSRM POR TRAMOS CONSECUTIVOS + CACHÉ)
     // =========================================================================
-    async function fetchOsrmRoadPath(points) {
-      if (points.length < 2) return null;
-      // Reducir puntos si hay más de 80 para no exceder límite del endpoint público
-      const step = Math.max(1, Math.ceil(points.length / 80));
-      const sampled = [];
-      for (let i = 0; i < points.length; i += step) sampled.push(points[i]);
-      const last = points[points.length - 1];
-      if (sampled[sampled.length - 1] !== last) sampled.push(last);
+    function filterPointsForOsrm(points, minMeters = 15) {
+      if (!points || points.length <= 2) return points;
+      const filtered = [points[0]];
+      let lastKept = points[0];
+      for (let i = 1; i < points.length - 1; i++) {
+        if (haversineMeters(lastKept.lat, lastKept.lng, points[i].lat, points[i].lng) >= minMeters) {
+          filtered.push(points[i]);
+          lastKept = points[i];
+        }
+      }
+      filtered.push(points[points.length - 1]);
+      return filtered;
+    }
 
-      const coords = sampled.map((p) => `${p.lng},${p.lat}`).join(';');
+    async function fetchOsrmChunk(chunk) {
+      if (chunk.length < 2) return chunk.map((p) => [p.lat, p.lng]);
+      const coords = chunk.map((p) => `${p.lng},${p.lat}`).join(';');
+      if (osrmChunkCache.has(coords)) return osrmChunkCache.get(coords);
+
       const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
       try {
         const res = await fetch(url);
-        if (!res.ok) return null;
+        if (!res.ok) return chunk.map((p) => [p.lat, p.lng]);
         const json = await res.json();
-        if (json.code !== 'Ok' || !json.routes || !json.routes[0]) return null;
-        return json.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        if (json.code !== 'Ok' || !json.routes || !json.routes[0]) return chunk.map((p) => [p.lat, p.lng]);
+        const path = json.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        osrmChunkCache.set(coords, path);
+        return path;
       } catch (e) {
-        return null;
+        return chunk.map((p) => [p.lat, p.lng]);
       }
+    }
+
+    async function fetchOsrmRoadPath(points) {
+      const simplified = filterPointsForOsrm(points, 15);
+      if (simplified.length < 2) return null;
+      const chunkSize = 25;
+      const merged = [];
+      for (let i = 0; i < simplified.length - 1; i += chunkSize - 1) {
+        const chunk = simplified.slice(i, i + chunkSize);
+        if (chunk.length < 2) break;
+        const segment = await fetchOsrmChunk(chunk);
+        merged.push(...(merged.length > 0 ? segment.slice(1) : segment));
+      }
+      return merged.length >= 2 ? merged : null;
     }
 
     function scheduleOsrmUpdate(v) {
@@ -678,11 +719,11 @@
       if (osrmTimers.has(v.deviceId)) clearTimeout(osrmTimers.get(v.deviceId));
       const timer = setTimeout(async () => {
         const snapped = await fetchOsrmRoadPath(v.points);
-        if (snapped && useOsrmSnapping) {
+        if (snapped && useOsrmSnapping && vehiclesMap.get(v.deviceId) === v) {
           v.snappedCoords = snapped;
           v.polyline.setLatLngs(snapped);
         }
-      }, 450);
+      }, 650);
       osrmTimers.set(v.deviceId, timer);
     }
 
@@ -748,7 +789,7 @@
     }
 
     // =========================================================================
-    // CIERRE DE MES (CLAVE CENSURADA: LOM2027)
+    // CIERRE DE MES (ZIP CON STORE + RENOMBRADO CEDIBLE_XXXXXX.JPG)
     // =========================================================================
     const authAdminModal = document.getElementById('authAdminModal');
     const adminPassInput = document.getElementById('adminPassInput');
@@ -797,10 +838,21 @@
       const lastDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
       return { firstDate, lastDate, startISO: getChileTimestampISO(firstDate, 0, 0, 0, 0), endISO: getChileTimestampISO(lastDate, 23, 59, 59, 999) };
     }
-    function extractStoragePathFromUrl(url) {
-      const marker = `/object/public/${STORAGE_BUCKET}/`;
-      const idx = String(url || '').indexOf(marker);
-      return idx === -1 ? null : decodeURIComponent(url.slice(idx + marker.length));
+    function getCedibleFileName(documentoStr, index, usedNames) {
+      const docs = String(documentoStr || 'SIN_DOC')
+        .split(/[,;/\s]+/)
+        .map((d) => d.trim().replace(/[^a-zA-Z0-9_-]/g, ''))
+        .filter(Boolean);
+      const docNum = docs[index] || docs[docs.length - 1] || 'SIN_DOC';
+      const baseName = `CEDIBLE_${docNum}`;
+      let finalName = `${baseName}.JPG`;
+      let counter = 2;
+      while (usedNames.has(finalName)) {
+        finalName = `${baseName}_${counter}.JPG`;
+        counter++;
+      }
+      usedNames.add(finalName);
+      return finalName;
     }
     async function fetchAllEntregasForMonth(firstDate, lastDate) {
       const pageSize = 1000; let from = 0; const all = [];
@@ -825,19 +877,48 @@
         const [entregas, gpsRows] = await Promise.all([fetchAllEntregasForMonth(firstDate, lastDate), fetchAllLogsForRange(startISO, endISO)]);
         const entHeaders = ['fecha','device_id','orden','nombre_cliente','rut','documento','direccion','estado','nota','entregado_at','lat','lng','fotos_urls'];
         const entLines = [entHeaders.join(';')];
-        const photoUrls = [];
+        const photoTasks = [];
+        const usedZipNames = new Set();
+
         for (const r of entregas) {
-          let urls = Array.isArray(r.fotos_urls) ? r.fotos_urls : [];
-          urls.filter(Boolean).forEach((u) => photoUrls.push(u));
+          const urls = Array.isArray(r.fotos_urls) ? r.fotos_urls.filter(Boolean) : [];
+          urls.forEach((url, idx) => {
+            photoTasks.push({ url, fileName: getCedibleFileName(r.documento, idx, usedZipNames) });
+          });
           entLines.push([r.fecha, r.device_id, r.orden, r.nombre_cliente, r.rut, r.documento, r.direccion, r.estado, r.nota || '', r.entregado_at || '', r.lat ?? '', r.lng ?? '', urls.join(' | ')].map(csvEscape).join(';'));
         }
         downloadBlob(new Blob(['\uFEFF' + entLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `rutas_entregas_${ym}.csv`);
+
         const gpsLines = [['device_id','fecha','hora','speed','battery','lat','lng'].join(';')];
         for (const p of gpsRows) gpsLines.push([p.device_id, formatDate(p.created_at), formatTime(p.created_at), Math.round(p.speed ?? 0), p.battery ?? '', p.lat, p.lng].map(csvEscape).join(';'));
         downloadBlob(new Blob(['\uFEFF' + gpsLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `gps_logs_${ym}.csv`);
+
+        let downloadedPhotos = 0;
+        if (photoTasks.length > 0 && typeof JSZip === 'function') {
+          const zip = new JSZip();
+          const batchSize = 4;
+          for (let i = 0; i < photoTasks.length; i += batchSize) {
+            const batch = photoTasks.slice(i, i + batchSize);
+            setCierreStatus(`Empaquetando fotos (${Math.min(i + batchSize, photoTasks.length)}/${photoTasks.length})...`);
+            await Promise.all(batch.map(async (item) => {
+              try {
+                const res = await fetch(item.url);
+                if (!res.ok) return;
+                const blob = await res.blob();
+                zip.file(item.fileName, blob);
+                downloadedPhotos++;
+              } catch (e) {}
+            }));
+          }
+          if (downloadedPhotos > 0) {
+            const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+            downloadBlob(zipBlob, `cedibles_${ym}.zip`);
+          }
+        }
+
         lastBackupMonth = ym;
         btnLimpiarMesSupabase.disabled = false;
-        setCierreStatus(`✅ Respaldo de ${ym} descargado (${entregas.length} entregas, ${gpsRows.length} puntos GPS).`, 'ok');
+        setCierreStatus(`✅ Respaldo de ${ym} listo (${entregas.length} entregas, ${gpsRows.length} GPS, ${downloadedPhotos} fotos).`, 'ok');
       } catch (err) {
         setCierreStatus(`Error: ${err.message}`, 'error');
       } finally { btnDescargarRespaldoMes.disabled = false; }
@@ -925,6 +1006,8 @@
     }
 
     function clearFleetState() {
+      for (const timer of osrmTimers.values()) clearTimeout(timer);
+      osrmTimers.clear();
       for (const v of vehiclesMap.values()) { if (v.polyline) map.removeLayer(v.polyline); if (v.marker) map.removeLayer(v.marker); }
       vehiclesMap.clear(); stopsLayerGroup.clearLayers();
       if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
@@ -975,12 +1058,14 @@
       v.polyline.setStyle({ opacity: dim ? 0.35 : 0.92, weight: dim ? 3 : 4.5 });
       if (v.points.length > 0) {
         const l = v.points[v.points.length - 1];
-        const html = `<div style="font-size:12px;"><strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong><br/>Vel: ${Math.round(l.speed)} km/h<br/>Bat: ${l.battery != null ? Math.round(l.battery)+'%' : 'N/D'}<br/>Hora: ${formatTime(l.created_at)}</div>`;
+        const sinSenal = isNoSignal(l.created_at);
+        const estadoTxt = sinSenal ? 'Sin señal (>3 min)' : (Math.round(l.speed) > 2 ? 'En movimiento' : 'Detenido');
+        const html = `<div style="font-size:12px;"><strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong><br/>Estado: ${estadoTxt}<br/>Vel: ${sinSenal ? 0 : Math.round(l.speed)} km/h<br/>Bat: ${l.battery != null ? Math.round(l.battery)+'%' : 'N/D'}<br/>Hora: ${formatTime(l.created_at)}</div>`;
         if (!v.marker) {
           v.marker = L.marker([l.lat, l.lng], { icon: createTruckIcon(v.deviceId, v.color) }).addTo(map).bindPopup(html);
           v.marker.on('click', () => selectVehicle(v.deviceId, false));
         } else { v.marker.setLatLng([l.lat, l.lng]); v.marker.setPopupContent(html); }
-        v.marker.setOpacity(dim ? 0.55 : 1);
+        v.marker.setOpacity(dim ? 0.55 : (sinSenal ? 0.65 : 1));
       }
     }
 
@@ -1024,39 +1109,66 @@
       } else {
         fleetList.innerHTML = '';
         Array.from(vehiclesMap.values()).sort((a, b) => a.deviceId.localeCompare(b.deviceId)).forEach((v) => {
-          const l = v.points[v.points.length - 1], sp = l ? Math.round(l.speed) : 0, mov = sp > 2;
+          const l = v.points[v.points.length - 1];
+          const sinSenal = l ? isNoSignal(l.created_at) : true;
+          const sp = l && !sinSenal ? Math.round(l.speed) : 0;
+          const mov = !sinSenal && sp > 2;
+          const pillClass = sinSenal ? 'nosignal' : (mov ? 'moving' : 'parked');
+          const pillLabel = sinSenal ? 'Sin señal' : (mov ? 'En movimiento' : 'Detenido');
+
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = `fleet-card${selectedDeviceId === v.deviceId ? ' active' : ''}`;
           if (selectedDeviceId === v.deviceId) btn.style.borderColor = v.color;
-          btn.innerHTML = `<div class="fleet-card-top"><div class="fleet-id-wrap"><span class="fleet-color-dot" style="background:${v.color};"></span><span>${escapeHtml(v.deviceId)}</span></div><span class="motion-pill ${mov?'moving':'parked'}">${mov?'En movimiento':'Detenido'}</span></div><div class="fleet-card-stats"><span>Vel: <strong>${sp} km/h</strong></span><span>Bat: <strong>${l && l.battery!=null ? Math.round(l.battery)+'%' : 'N/D'}</strong></span><span>Pts: <strong>${v.points.length}</strong></span></div>`;
+          btn.innerHTML = `<div class="fleet-card-top"><div class="fleet-id-wrap"><span class="fleet-color-dot" style="background:${v.color};"></span><span>${escapeHtml(v.deviceId)}</span></div><span class="motion-pill ${pillClass}">${pillLabel}</span></div><div class="fleet-card-stats"><span>Vel: <strong>${sp} km/h</strong></span><span>Bat: <strong>${l && l.battery!=null ? Math.round(l.battery)+'%' : 'N/D'}</strong></span><span>Pts: <strong>${v.points.length}</strong></span></div>`;
           btn.addEventListener('click', () => selectVehicle(v.deviceId, true));
           fleetList.appendChild(btn);
         });
       }
 
       const focusEl = document.getElementById('mapFocusText');
+      const batteryFill = document.getElementById('batteryFill');
       if (selectedDeviceId && vehiclesMap.has(selectedDeviceId)) {
         const v = vehiclesMap.get(selectedDeviceId), l = v.points[v.points.length - 1];
+        const sinSenal = isNoSignal(l.created_at);
+        const sp = sinSenal ? 0 : Math.round(l.speed);
+        const batt = l.battery != null ? Math.round(l.battery) : null;
+
         focusEl.innerHTML = `<strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong>`;
         document.getElementById('selectedDevicePill').textContent = v.deviceId;
         document.getElementById('metricTime').textContent = formatTime(l.created_at);
         document.getElementById('metricDate').textContent = formatDate(l.created_at);
-        document.getElementById('metricSpeed').textContent = Math.round(l.speed);
-        document.getElementById('metricMotionState').textContent = Math.round(l.speed) > 2 ? 'En movimiento' : 'Detenido';
-        document.getElementById('metricBattery').textContent = l.battery != null ? Math.round(l.battery) : '--';
-        document.getElementById('batteryFill').style.width = `${l.battery != null ? Math.round(l.battery) : 0}%`;
+        document.getElementById('metricSpeed').textContent = sp;
+        document.getElementById('metricMotionState').textContent = sinSenal ? 'Sin señal (>3 min)' : (sp > 2 ? 'En movimiento' : 'Detenido');
+        document.getElementById('metricBattery').textContent = batt !== null ? batt : '--';
+        applyBatteryBarStyle(batteryFill, batt);
         document.getElementById('metricCount').textContent = v.points.length;
         document.getElementById('metricCountSub').textContent = `Puntos de ${v.deviceId}`;
       } else {
         focusEl.innerHTML = `Flota: <strong style="color:#38bdf8;">${vehiclesMap.size}</strong>`;
         document.getElementById('selectedDevicePill').textContent = `Toda la flota (${vehiclesMap.size})`;
         let tot = 0, last = null;
-        for (const v of vehiclesMap.values()) { tot += v.points.length; if (v.points.length > 0) { const p = v.points[v.points.length - 1]; if (!last || new Date(p.created_at) > new Date(last.created_at)) last = p; } }
+        for (const v of vehiclesMap.values()) {
+          tot += v.points.length;
+          if (v.points.length > 0) {
+            const p = v.points[v.points.length - 1];
+            if (!last || new Date(p.created_at) > new Date(last.created_at)) last = p;
+          }
+        }
+        const sinSenal = last ? isNoSignal(last.created_at) : false;
+        const sp = last ? (sinSenal ? 0 : Math.round(last.speed)) : '--';
+        const batt = last && last.battery != null ? Math.round(last.battery) : null;
+
         document.getElementById('metricTime').textContent = last ? formatTime(last.created_at) : '--:--:--';
         document.getElementById('metricDate').textContent = last ? last.device_id : 'Sin reportes';
-        document.getElementById('metricSpeed').textContent = last ? Math.round(last.speed) : '--';
+        document.getElementById('metricSpeed').textContent = sp;
+        document.getElementById('metricMotionState').textContent = last
+          ? (sinSenal ? 'Sin señal (>3 min)' : (sp > 2 ? 'En movimiento' : 'Detenido'))
+          : 'Estado: —';
+        document.getElementById('metricBattery').textContent = batt !== null ? batt : '--';
+        applyBatteryBarStyle(batteryFill, batt);
         document.getElementById('metricCount').textContent = tot;
+        document.getElementById('metricCountSub').textContent = 'Registros GPS';
       }
 
       const stopsList = document.getElementById('stopsList');
@@ -1157,6 +1269,14 @@
         map.flyTo([l.lat, l.lng], 16);
       } else fitAllFleet();
     });
+
+    // Refresco cada 30 s para actualizar estado "Sin señal (>3 min)" en panel y mapa
+    setInterval(() => {
+      if (isLiveMode && vehiclesMap.size > 0) {
+        for (const v of vehiclesMap.values()) updateVehicleOnMap(v, false);
+        renderSidebar();
+      }
+    }, 30000);
 
     (async function init() {
       actualizarBotonNotif();
