@@ -373,4 +373,799 @@
             <div class="brand-title">Centro de Monitoreo GPS</div>
             <div class="mode-indicator live" id="modeIndicator">En vivo (Hoy)</div>
           </div>
-          <div class="status-pill connecting" id="r
+          <div class="status-pill connecting" id="realtimeStatus">
+            <span class="status-dot"></span>
+            <span id="realtimeText">Conectando...</span>
+          </div>
+        </div>
+
+        <div class="history-toolbar">
+          <div class="date-input-wrap">
+            <label for="datePicker">Fecha:</label>
+            <input type="date" id="datePicker" />
+          </div>
+          <button class="btn-export" id="btnExportCsv" type="button">CSV</button>
+        </div>
+      </header>
+
+      <div class="sidebar-content">
+        <section class="fleet-section">
+          <div class="section-title">
+            <span>Flota detectada (<span id="fleetCountBadge">0</span>)</span>
+            <button class="btn-view-all active" id="btnSidebarViewAll" type="button">Ver todos</button>
+          </div>
+          <div class="fleet-list" id="fleetList">
+            <div class="empty-state">Esperando señales GPS en <code>gps_logs</code>...</div>
+          </div>
+        </section>
+
+        <section class="metrics-section">
+          <div class="section-title">
+            <span>Estado actual</span>
+            <span class="selected-device-pill" id="selectedDevicePill">Toda la flota</span>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-label">Último reporte</div>
+              <div class="metric-value" id="metricTime">--:--:--</div>
+              <div class="metric-sub" id="metricDate">Sin reportes</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Velocidad actual</div>
+              <div class="metric-value"><span id="metricSpeed">--</span> <span style="font-size:12px; color:var(--text-secondary);">km/h</span></div>
+              <div class="metric-sub" id="metricMotionState">Estado: —</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Batería</div>
+              <div class="metric-value"><span id="metricBattery">--</span><span style="font-size:13px; color:var(--text-secondary);">%</span></div>
+              <div class="battery-bar"><div class="battery-fill" id="batteryFill"></div></div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Total de puntos</div>
+              <div class="metric-value" id="metricCount">0</div>
+              <div class="metric-sub" id="metricCountSub">Registros GPS</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="stops-section" style="display:flex; flex-direction:column; flex:1;">
+          <div class="section-title">
+            <span>Detenciones (&lt;40 m, &gt;3 min)</span>
+            <span class="stops-header-badge" id="stopsCountBadge">0</span>
+          </div>
+          <div class="stops-list" id="stopsList">
+            <div class="empty-state">Sin detenciones superiores a 3 minutos.</div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- PESTAÑAS MÓVIL -->
+  <nav class="mobile-tabs">
+    <button type="button" class="mobile-tab-btn active" data-tab="map">🗺️<span>Mapa</span></button>
+    <button type="button" class="mobile-tab-btn" data-tab="fleet">🚚<span>Flota</span></button>
+    <button type="button" class="mobile-tab-btn" data-tab="stops">⏱️<span>Detenciones</span></button>
+  </nav>
+
+  <!-- MODAL CLAVE ADMINISTRADOR -->
+  <div class="modal-backdrop" id="authAdminModal">
+    <div class="modal-card" style="max-width: 340px;">
+      <div class="modal-header">
+        <div class="modal-title">🔒 Clave de administrador</div>
+        <button type="button" class="modal-close" id="btnCloseAuthModal">&times;</button>
+      </div>
+      <div class="date-input-wrap" style="padding: 8px 12px;">
+        <input
+          type="password"
+          id="adminPassInput"
+          placeholder="Ingresa la clave..."
+          autocomplete="off"
+          style="background:transparent; border:none; color:#f1f5f9; width:100%; font-size:14px; outline:none;"
+        />
+      </div>
+      <div class="modal-status error" id="authErrorMsg" style="display:none;">
+        Clave incorrecta. Intenta nuevamente.
+      </div>
+      <button type="button" class="btn-modal-primary" id="btnSubmitAdminPass">Ingresar</button>
+    </div>
+  </div>
+
+  <!-- MODAL CIERRE DE MES -->
+  <div class="modal-backdrop" id="cierreMesModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">🔒 Cierre de mes y limpieza</div>
+        <button type="button" class="modal-close" id="btnCloseCierreMes">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Primero descarga el respaldo completo del mes (<strong>CSV de entregas</strong>, <strong>CSV de GPS</strong> y <strong>ZIP con fotos</strong>). Luego se habilita el borrado.
+      </p>
+      <div class="date-input-wrap">
+        <label for="cierreMonthInput">Mes:</label>
+        <input type="month" id="cierreMonthInput" />
+      </div>
+      <label class="modal-checkbox-row">
+        <input type="checkbox" id="chkDeleteGpsLogs" />
+        <span><strong>También borrar puntos GPS (<code>gps_logs</code>)</strong> de este mes.</span>
+      </label>
+      <div class="modal-status" id="cierreStatus"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-primary" id="btnDescargarRespaldoMes">1. Descargar respaldo completo</button>
+        <button type="button" class="btn-modal-danger" id="btnLimpiarMesSupabase" disabled>2. Eliminar datos del mes</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Leaflet Heat (Mapa de calor de zonas recorridas) -->
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- JSZip -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <script>
+    const SUPABASE_URL = 'https://zvbxqorqawyojtxfkdcx.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_mfpTOqT1U9d3t4SVIx9_Eg_ppWivqoR';
+    const TABLE_NAME = 'gps_logs';
+    const ENTREGAS_TABLE = 'rutas_entregas';
+    const STORAGE_BUCKET = 'cedibles-fotos';
+    const ADMIN_PASSWORD = 'LOM2027';
+
+    const SANTIAGO_COORDS = [-33.4489, -70.6693];
+    const BODEGA_COORDS = [-33.5492, -70.7082];
+    const STOP_RADIUS_METERS = 40;
+    const STOP_MIN_DURATION_MS = 3 * 60 * 1000;
+    const FLEET_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316'];
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const vehiclesMap = new Map();
+    let plannedStops = [];
+    let selectedDeviceId = null;
+    let activeDateStr = '';
+    let isLiveMode = true;
+    let realtimeConnectionState = 'connecting';
+    let audioCtx = null;
+    let lastBackupMonth = null;
+
+    let useOsrmSnapping = true;
+    let showHeatmap = true;
+    let heatLayer = null;
+    const osrmTimers = new Map();
+
+    // =========================================================================
+    // MAPA LEAFLET
+    // =========================================================================
+    const map = L.map('map', { center: SANTIAGO_COORDS, zoom: 12, zoomControl: true });
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 16, maxZoom: 19, attribution: '&copy; Esri | OSRM'
+    }).addTo(map);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 16, maxZoom: 19
+    }).addTo(map);
+
+    const stopsLayerGroup = L.layerGroup().addTo(map);
+    const plannedRouteLayerGroup = L.layerGroup().addTo(map);
+
+    // =========================================================================
+    // PESTAÑAS MÓVIL Y BOTONES DE CAPAS
+    // =========================================================================
+    document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.body.setAttribute('data-mobile-tab', tab);
+        document.querySelectorAll('.mobile-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        if (tab === 'map') setTimeout(() => map.invalidateSize(), 120);
+      });
+    });
+
+    const btnToggleOsrm = document.getElementById('btnToggleOsrm');
+    btnToggleOsrm.addEventListener('click', () => {
+      useOsrmSnapping = !useOsrmSnapping;
+      btnToggleOsrm.classList.toggle('active-toggle', useOsrmSnapping);
+      for (const v of vehiclesMap.values()) updateVehicleOnMap(v, true);
+    });
+
+    const btnToggleHeatmap = document.getElementById('btnToggleHeatmap');
+    btnToggleHeatmap.addEventListener('click', () => {
+      showHeatmap = !showHeatmap;
+      btnToggleHeatmap.classList.toggle('heat-active', showHeatmap);
+      renderHeatmap();
+    });
+
+    function renderHeatmap() {
+      if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+      if (!showHeatmap || typeof L.heatLayer !== 'function') return;
+
+      const targetVehicles = selectedDeviceId && vehiclesMap.has(selectedDeviceId)
+        ? [vehiclesMap.get(selectedDeviceId)]
+        : Array.from(vehiclesMap.values());
+
+      const heatPoints = [];
+      for (const v of targetVehicles) {
+        for (const p of v.points) heatPoints.push([p.lat, p.lng, 0.75]);
+      }
+      if (heatPoints.length === 0) return;
+
+      heatLayer = L.heatLayer(heatPoints, {
+        radius: 28,
+        blur: 20,
+        maxZoom: 16,
+        gradient: { 0.2: '#0ea5e9', 0.5: '#22c55e', 0.75: '#f59e0b', 1.0: '#ef4444' }
+      }).addTo(map);
+    }
+
+    // =========================================================================
+    // UTILIDADES
+    // =========================================================================
+    const timeFormatter = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    const dateFormatter = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const isoDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+    function getTodayChileDateStr() { return isoDateFormatter.format(new Date()); }
+    function formatDisplayDateFromStr(dateStr) { const [y, m, d] = dateStr.split('-'); return `${d}-${m}-${y}`; }
+    function formatTime(iso) { return timeFormatter.format(new Date(iso)); }
+    function formatDate(iso) { return dateFormatter.format(new Date(iso)); }
+    function escapeHtml(str) { return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function csvEscape(v) { const s = v === null || v === undefined ? '' : String(v); return (s.includes(';') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s; }
+    function hexToRgba(hex, alpha) { const n = parseInt(hex.replace('#',''), 16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${alpha})`; }
+    function formatDuration(ms) {
+      const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+      return h > 0 ? `${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s` : `${m}m ${String(s).padStart(2,'0')}s`;
+    }
+    function getChileTimestampISO(dateStr, hour, minute, second, ms) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const utcTarget = Date.UTC(y, m - 1, d, hour, minute, second, ms);
+      let ts = utcTarget + 3 * 3600 * 1000;
+      const partsFmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+      for (let i = 0; i < 2; i++) {
+        const parts = {};
+        for (const p of partsFmt.formatToParts(new Date(ts))) parts[p.type] = p.value;
+        const h = parts.hour === '24' ? 0 : Number(parts.hour);
+        const wall = Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day), h, Number(parts.minute), Number(parts.second), ms);
+        ts += (utcTarget - wall);
+      }
+      return new Date(ts).toISOString();
+    }
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000, r = (deg) => (deg * Math.PI) / 180;
+      const dLat = r(lat2 - lat1), dLng = r(lng2 - lng1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(r(lat1))*Math.cos(r(lat2))*Math.sin(dLng/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    // =========================================================================
+    // AJUSTE DE RUTA A LAS CALLES (OSRM)
+    // =========================================================================
+    async function fetchOsrmRoadPath(points) {
+      if (points.length < 2) return null;
+      // Reducir puntos si hay más de 80 para no exceder límite del endpoint público
+      const step = Math.max(1, Math.ceil(points.length / 80));
+      const sampled = [];
+      for (let i = 0; i < points.length; i += step) sampled.push(points[i]);
+      const last = points[points.length - 1];
+      if (sampled[sampled.length - 1] !== last) sampled.push(last);
+
+      const coords = sampled.map((p) => `${p.lng},${p.lat}`).join(';');
+      const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (json.code !== 'Ok' || !json.routes || !json.routes[0]) return null;
+        return json.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function scheduleOsrmUpdate(v) {
+      if (!useOsrmSnapping || v.points.length < 2) return;
+      if (osrmTimers.has(v.deviceId)) clearTimeout(osrmTimers.get(v.deviceId));
+      const timer = setTimeout(async () => {
+        const snapped = await fetchOsrmRoadPath(v.points);
+        if (snapped && useOsrmSnapping) {
+          v.snappedCoords = snapped;
+          v.polyline.setLatLngs(snapped);
+        }
+      }, 450);
+      osrmTimers.set(v.deviceId, timer);
+    }
+
+    // =========================================================================
+    // RUTA PLANIFICADA (rutas_entregas)
+    // =========================================================================
+    function getStatusPinClass(estado) {
+      const e = String(estado || '').toLowerCase();
+      if (e.includes('entregado')) return 'entregado';
+      if (e.includes('obs')) return 'observacion';
+      if (e.includes('rechaz')) return 'rechazado';
+      return 'pendiente';
+    }
+
+    async function loadPlannedRoutesForDate(dateStr) {
+      try {
+        const { data, error } = await db
+          .from(ENTREGAS_TABLE)
+          .select('id, device_id, orden, nombre_cliente, rut, documento, direccion, estado, lat, lng, nota')
+          .eq('fecha', dateStr)
+          .order('orden', { ascending: true });
+        if (error) throw error;
+        plannedStops = (data || []).filter((s) => s.lat !== null && s.lng !== null);
+        renderPlannedRoutesOnMap();
+      } catch (err) {
+        console.warn('Error cargando rutas_entregas:', err);
+      }
+    }
+
+    function renderPlannedRoutesOnMap() {
+      plannedRouteLayerGroup.clearLayers();
+      const filtered = selectedDeviceId ? plannedStops.filter((s) => s.device_id === selectedDeviceId) : plannedStops;
+      if (filtered.length === 0) return;
+
+      const bodegaIcon = L.divIcon({
+        className: '', html: `<div class="bodega-pin" title="Origen Bodega">🏭</div>`,
+        iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -15]
+      });
+      L.marker(BODEGA_COORDS, { icon: bodegaIcon }).bindPopup('<strong>Origen Bodega</strong><br/>Avanza Park La Divisa').addTo(plannedRouteLayerGroup);
+
+      const byTruck = new Map();
+      for (const s of filtered) {
+        if (!byTruck.has(s.device_id)) byTruck.set(s.device_id, []);
+        byTruck.get(s.device_id).push(s);
+      }
+      for (const [deviceId, stops] of byTruck.entries()) {
+        stops.sort((a, b) => (a.orden || 0) - (b.orden || 0));
+        const vehicleColor = vehiclesMap.has(deviceId) ? vehiclesMap.get(deviceId).color : '#38bdf8';
+        L.polyline([BODEGA_COORDS, ...stops.map((s) => [Number(s.lat), Number(s.lng)])], {
+          color: vehicleColor, weight: 3, opacity: 0.7, dashArray: '8, 8'
+        }).addTo(plannedRouteLayerGroup);
+
+        for (const s of stops) {
+          const icon = L.divIcon({
+            className: '', html: `<div class="route-pin ${getStatusPinClass(s.estado)}">${escapeHtml(s.orden)}</div>`,
+            iconSize: [28, 28], iconAnchor: [14, 14]
+          });
+          L.marker([Number(s.lat), Number(s.lng)], { icon }).bindPopup(
+            `<strong>${escapeHtml(s.device_id)} · Parada #${escapeHtml(s.orden)}</strong><br/>${escapeHtml(s.nombre_cliente || 'Cliente')}<br/>${escapeHtml(s.estado || 'Pendiente')}`
+          ).addTo(plannedRouteLayerGroup);
+        }
+      }
+    }
+
+    // =========================================================================
+    // CIERRE DE MES (CLAVE CENSURADA: LOM2027)
+    // =========================================================================
+    const authAdminModal = document.getElementById('authAdminModal');
+    const adminPassInput = document.getElementById('adminPassInput');
+    const authErrorMsg = document.getElementById('authErrorMsg');
+    const cierreMesModal = document.getElementById('cierreMesModal');
+    const cierreMonthInput = document.getElementById('cierreMonthInput');
+    const cierreStatus = document.getElementById('cierreStatus');
+    const btnDescargarRespaldoMes = document.getElementById('btnDescargarRespaldoMes');
+    const btnLimpiarMesSupabase = document.getElementById('btnLimpiarMesSupabase');
+    const chkDeleteGpsLogs = document.getElementById('chkDeleteGpsLogs');
+
+    function setCierreStatus(msg, type = 'info') {
+      cierreStatus.textContent = msg;
+      cierreStatus.className = 'modal-status show' + (type === 'error' ? ' error' : type === 'ok' ? ' ok' : '');
+    }
+    function validarClaveAdmin() {
+      if (adminPassInput.value === ADMIN_PASSWORD) {
+        authAdminModal.classList.remove('open');
+        cierreMonthInput.value = getTodayChileDateStr().slice(0, 7);
+        lastBackupMonth = null;
+        btnLimpiarMesSupabase.disabled = true;
+        cierreStatus.className = 'modal-status';
+        cierreMesModal.classList.add('open');
+      } else {
+        authErrorMsg.style.display = 'block';
+        adminPassInput.value = '';
+        adminPassInput.focus();
+      }
+    }
+    document.getElementById('btnOpenCierreMes').addEventListener('click', () => {
+      adminPassInput.value = '';
+      authErrorMsg.style.display = 'none';
+      authAdminModal.classList.add('open');
+      setTimeout(() => adminPassInput.focus(), 80);
+    });
+    document.getElementById('btnCloseAuthModal').addEventListener('click', () => authAdminModal.classList.remove('open'));
+    document.getElementById('btnSubmitAdminPass').addEventListener('click', validarClaveAdmin);
+    adminPassInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') validarClaveAdmin(); });
+    document.getElementById('btnCloseCierreMes').addEventListener('click', () => cierreMesModal.classList.remove('open'));
+    cierreMonthInput.addEventListener('change', () => { if (cierreMonthInput.value !== lastBackupMonth) btnLimpiarMesSupabase.disabled = true; });
+
+    function getMonthRange(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      const firstDate = `${y}-${String(m).padStart(2, '0')}-01`;
+      const lastDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      return { firstDate, lastDate, startISO: getChileTimestampISO(firstDate, 0, 0, 0, 0), endISO: getChileTimestampISO(lastDate, 23, 59, 59, 999) };
+    }
+    function extractStoragePathFromUrl(url) {
+      const marker = `/object/public/${STORAGE_BUCKET}/`;
+      const idx = String(url || '').indexOf(marker);
+      return idx === -1 ? null : decodeURIComponent(url.slice(idx + marker.length));
+    }
+    async function fetchAllEntregasForMonth(firstDate, lastDate) {
+      const pageSize = 1000; let from = 0; const all = [];
+      while (true) {
+        const { data, error } = await db.from(ENTREGAS_TABLE).select('*').gte('fecha', firstDate).lte('fecha', lastDate).range(from, from + pageSize - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        all.push(...data);
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+      return all;
+    }
+
+    btnDescargarRespaldoMes.addEventListener('click', async () => {
+      const ym = cierreMonthInput.value;
+      if (!ym) { setCierreStatus('Selecciona un mes válido.', 'error'); return; }
+      btnDescargarRespaldoMes.disabled = true; btnLimpiarMesSupabase.disabled = true;
+      try {
+        const { firstDate, lastDate, startISO, endISO } = getMonthRange(ym);
+        setCierreStatus(`Descargando respaldo de ${ym}...`);
+        const [entregas, gpsRows] = await Promise.all([fetchAllEntregasForMonth(firstDate, lastDate), fetchAllLogsForRange(startISO, endISO)]);
+        const entHeaders = ['fecha','device_id','orden','nombre_cliente','rut','documento','direccion','estado','nota','entregado_at','lat','lng','fotos_urls'];
+        const entLines = [entHeaders.join(';')];
+        const photoUrls = [];
+        for (const r of entregas) {
+          let urls = Array.isArray(r.fotos_urls) ? r.fotos_urls : [];
+          urls.filter(Boolean).forEach((u) => photoUrls.push(u));
+          entLines.push([r.fecha, r.device_id, r.orden, r.nombre_cliente, r.rut, r.documento, r.direccion, r.estado, r.nota || '', r.entregado_at || '', r.lat ?? '', r.lng ?? '', urls.join(' | ')].map(csvEscape).join(';'));
+        }
+        downloadBlob(new Blob(['\uFEFF' + entLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `rutas_entregas_${ym}.csv`);
+        const gpsLines = [['device_id','fecha','hora','speed','battery','lat','lng'].join(';')];
+        for (const p of gpsRows) gpsLines.push([p.device_id, formatDate(p.created_at), formatTime(p.created_at), Math.round(p.speed ?? 0), p.battery ?? '', p.lat, p.lng].map(csvEscape).join(';'));
+        downloadBlob(new Blob(['\uFEFF' + gpsLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `gps_logs_${ym}.csv`);
+        lastBackupMonth = ym;
+        btnLimpiarMesSupabase.disabled = false;
+        setCierreStatus(`✅ Respaldo de ${ym} descargado (${entregas.length} entregas, ${gpsRows.length} puntos GPS).`, 'ok');
+      } catch (err) {
+        setCierreStatus(`Error: ${err.message}`, 'error');
+      } finally { btnDescargarRespaldoMes.disabled = false; }
+    });
+
+    btnLimpiarMesSupabase.addEventListener('click', async () => {
+      const ym = cierreMonthInput.value;
+      if (!ym || ym !== lastBackupMonth) return;
+      if (!confirm(`¿Eliminar DEFINITIVAMENTE los datos de ${ym} en Supabase?`)) return;
+      btnLimpiarMesSupabase.disabled = true;
+      try {
+        const { firstDate, lastDate, startISO, endISO } = getMonthRange(ym);
+        await db.from(ENTREGAS_TABLE).delete().gte('fecha', firstDate).lte('fecha', lastDate);
+        if (chkDeleteGpsLogs.checked) await db.from(TABLE_NAME).delete().gte('created_at', startISO).lte('created_at', endISO);
+        setCierreStatus(`✅ Limpieza de ${ym} completada.`, 'ok');
+        await loadLogsForDate(activeDateStr);
+      } catch (err) { setCierreStatus(`Error: ${err.message}`, 'error'); }
+    });
+
+    // =========================================================================
+    // ALERTAS, FLOTA Y REALTIME
+    // =========================================================================
+    function desbloquearAudio() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+    function reproducirSonidoAlerta() {
+      try {
+        desbloquearAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+      } catch (e) {}
+    }
+    function mostrarToastAlerta(titulo, detalle, tipo = 'ok') {
+      const c = document.getElementById('toastContainer');
+      const div = document.createElement('div');
+      div.className = 'toast-alerta' + (tipo === 'obs' ? ' obs' : tipo === 'error' ? ' error' : '');
+      div.innerHTML = `<div class="toast-alerta-header"><strong>${escapeHtml(titulo)}</strong><button type="button" class="toast-alerta-close">&times;</button></div><div>${escapeHtml(detalle)}</div>`;
+      div.querySelector('.toast-alerta-close').addEventListener('click', () => div.remove());
+      c.appendChild(div);
+      setTimeout(() => { if (div.parentNode) div.remove(); }, 8000);
+    }
+    function actualizarBotonNotif() {
+      const btn = document.getElementById('btnActivarNotif');
+      if ('Notification' in window && Notification.permission === 'granted') { btn.classList.add('notif-active'); }
+    }
+    document.getElementById('btnActivarNotif').addEventListener('click', () => {
+      reproducirSonidoAlerta();
+      if ('Notification' in window && Notification.permission !== 'granted') Notification.requestPermission().then(actualizarBotonNotif);
+    });
+
+    function createTruckIcon(deviceId, color) {
+      return L.divIcon({
+        className: 'truck-marker-wrapper',
+        html: `<div class="truck-label" style="border-color:${hexToRgba(color,0.7)};">${escapeHtml(deviceId)}</div><div class="truck-pulse" style="background:${hexToRgba(color,0.32)};"></div><div class="truck-pin" style="background:${color};">🚚</div>`,
+        iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -21]
+      });
+    }
+
+    function detectStopsForVehicle(deviceId, color, pts) {
+      const stops = []; let i = 0;
+      while (i < pts.length - 1) {
+        const a = pts[i], sMs = new Date(a.created_at).getTime(); let last = i;
+        for (let j = i + 1; j < pts.length; j++) {
+          if (haversineMeters(a.lat, a.lng, pts[j].lat, pts[j].lng) < STOP_RADIUS_METERS) last = j; else break;
+        }
+        const dur = new Date(pts[last].created_at).getTime() - sMs;
+        if (last > i && dur > STOP_MIN_DURATION_MS) {
+          let sumLat = 0, sumLng = 0; const cnt = last - i + 1;
+          for (let k = i; k <= last; k++) { sumLat += pts[k].lat; sumLng += pts[k].lng; }
+          stops.push({ deviceId, color, index: stops.length + 1, startTime: a.created_at, endTime: pts[last].created_at, durationMs: dur, lat: sumLat / cnt, lng: sumLng / cnt });
+          i = last + 1;
+        } else i++;
+      }
+      return stops;
+    }
+
+    function clearFleetState() {
+      for (const v of vehiclesMap.values()) { if (v.polyline) map.removeLayer(v.polyline); if (v.marker) map.removeLayer(v.marker); }
+      vehiclesMap.clear(); stopsLayerGroup.clearLayers();
+      if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+    }
+
+    function getOrCreateVehicle(deviceId) {
+      if (vehiclesMap.has(deviceId)) return vehiclesMap.get(deviceId);
+      const color = FLEET_PALETTE[vehiclesMap.size % FLEET_PALETTE.length];
+      const v = { deviceId, color, points: [], pointIds: new Set(), stops: [], snappedCoords: null, polyline: L.polyline([], { color, weight: 4.5, opacity: 0.9 }).addTo(map), marker: null };
+      vehiclesMap.set(deviceId, v);
+      return v;
+    }
+
+    function addPointsToFleet(rows, isRealtime = false) {
+      const touched = new Set();
+      for (const r of rows) {
+        if (!r || !r.device_id) continue;
+        const lat = Number(r.lat), lng = Number(r.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const v = getOrCreateVehicle(String(r.device_id).trim());
+        if (r.id != null && v.pointIds.has(r.id)) continue;
+        if (r.id != null) v.pointIds.add(r.id);
+        v.points.push({ id: r.id, device_id: v.deviceId, lat, lng, speed: Number(r.speed ?? 0), battery: r.battery != null ? Number(r.battery) : null, created_at: r.created_at });
+        touched.add(v.deviceId);
+      }
+      if (touched.size === 0) return;
+      for (const id of touched) {
+        const v = vehiclesMap.get(id);
+        v.points.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        v.stops = detectStopsForVehicle(v.deviceId, v.color, v.points);
+        updateVehicleOnMap(v, true);
+      }
+      if (isRealtime && selectedDeviceId && touched.has(selectedDeviceId)) {
+        const s = vehiclesMap.get(selectedDeviceId);
+        if (s && s.points.length > 0) map.panTo([s.points[s.points.length - 1].lat, s.points[s.points.length - 1].lng]);
+      }
+      renderHeatmap();
+      renderSidebar();
+      renderPlannedRoutesOnMap();
+    }
+
+    function updateVehicleOnMap(v, triggerOsrm = false) {
+      const coords = (useOsrmSnapping && v.snappedCoords) ? v.snappedCoords : v.points.map((p) => [p.lat, p.lng]);
+      v.polyline.setLatLngs(coords);
+      if (triggerOsrm && useOsrmSnapping) scheduleOsrmUpdate(v);
+
+      const dim = selectedDeviceId !== null && selectedDeviceId !== v.deviceId;
+      v.polyline.setStyle({ opacity: dim ? 0.35 : 0.92, weight: dim ? 3 : 4.5 });
+      if (v.points.length > 0) {
+        const l = v.points[v.points.length - 1];
+        const html = `<div style="font-size:12px;"><strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong><br/>Vel: ${Math.round(l.speed)} km/h<br/>Bat: ${l.battery != null ? Math.round(l.battery)+'%' : 'N/D'}<br/>Hora: ${formatTime(l.created_at)}</div>`;
+        if (!v.marker) {
+          v.marker = L.marker([l.lat, l.lng], { icon: createTruckIcon(v.deviceId, v.color) }).addTo(map).bindPopup(html);
+          v.marker.on('click', () => selectVehicle(v.deviceId, false));
+        } else { v.marker.setLatLng([l.lat, l.lng]); v.marker.setPopupContent(html); }
+        v.marker.setOpacity(dim ? 0.55 : 1);
+      }
+    }
+
+    function selectVehicle(id, fly = true) {
+      selectedDeviceId = id;
+      for (const v of vehiclesMap.values()) updateVehicleOnMap(v, false);
+      renderHeatmap();
+      renderPlannedRoutesOnMap();
+      renderSidebar();
+      if (id === null) fitAllFleet();
+      else if (fly && vehiclesMap.has(id) && vehiclesMap.get(id).points.length > 0) {
+        const v = vehiclesMap.get(id), l = v.points[v.points.length - 1];
+        document.body.setAttribute('data-mobile-tab', 'map');
+        document.querySelectorAll('.mobile-tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'map'));
+        setTimeout(() => { map.invalidateSize(); map.flyTo([l.lat, l.lng], 15, { duration: 0.6 }); }, 100);
+      }
+    }
+
+    function fitAllFleet() {
+      const b = L.latLngBounds([]);
+      for (const v of vehiclesMap.values()) for (const p of v.points) b.extend([p.lat, p.lng]);
+      for (const s of plannedStops) b.extend([Number(s.lat), Number(s.lng)]);
+      if (b.isValid()) map.fitBounds(b, { padding: [55, 55], maxZoom: 15 });
+      else map.flyTo(SANTIAGO_COORDS, 12, { duration: 0.6 });
+    }
+
+    function refreshRealtimePill() {
+      const pill = document.getElementById('realtimeStatus'), text = document.getElementById('realtimeText');
+      if (!isLiveMode) { pill.className = 'status-pill paused'; text.textContent = 'Histórico'; return; }
+      if (realtimeConnectionState === 'online') { pill.className = 'status-pill online'; text.textContent = 'En vivo'; }
+      else if (realtimeConnectionState === 'connecting') { pill.className = 'status-pill connecting'; text.textContent = 'Conectando...'; }
+      else { pill.className = 'status-pill offline'; text.textContent = 'Offline'; }
+    }
+
+    function renderSidebar() {
+      const fleetList = document.getElementById('fleetList');
+      document.getElementById('fleetCountBadge').textContent = vehiclesMap.size;
+      document.getElementById('btnSidebarViewAll').classList.toggle('active', selectedDeviceId === null);
+      if (vehiclesMap.size === 0) {
+        fleetList.innerHTML = `<div class="empty-state">${isLiveMode ? 'Esperando señales GPS hoy...' : `Sin registros el ${formatDisplayDateFromStr(activeDateStr)}.`}</div>`;
+      } else {
+        fleetList.innerHTML = '';
+        Array.from(vehiclesMap.values()).sort((a, b) => a.deviceId.localeCompare(b.deviceId)).forEach((v) => {
+          const l = v.points[v.points.length - 1], sp = l ? Math.round(l.speed) : 0, mov = sp > 2;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `fleet-card${selectedDeviceId === v.deviceId ? ' active' : ''}`;
+          if (selectedDeviceId === v.deviceId) btn.style.borderColor = v.color;
+          btn.innerHTML = `<div class="fleet-card-top"><div class="fleet-id-wrap"><span class="fleet-color-dot" style="background:${v.color};"></span><span>${escapeHtml(v.deviceId)}</span></div><span class="motion-pill ${mov?'moving':'parked'}">${mov?'En movimiento':'Detenido'}</span></div><div class="fleet-card-stats"><span>Vel: <strong>${sp} km/h</strong></span><span>Bat: <strong>${l && l.battery!=null ? Math.round(l.battery)+'%' : 'N/D'}</strong></span><span>Pts: <strong>${v.points.length}</strong></span></div>`;
+          btn.addEventListener('click', () => selectVehicle(v.deviceId, true));
+          fleetList.appendChild(btn);
+        });
+      }
+
+      const focusEl = document.getElementById('mapFocusText');
+      if (selectedDeviceId && vehiclesMap.has(selectedDeviceId)) {
+        const v = vehiclesMap.get(selectedDeviceId), l = v.points[v.points.length - 1];
+        focusEl.innerHTML = `<strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong>`;
+        document.getElementById('selectedDevicePill').textContent = v.deviceId;
+        document.getElementById('metricTime').textContent = formatTime(l.created_at);
+        document.getElementById('metricDate').textContent = formatDate(l.created_at);
+        document.getElementById('metricSpeed').textContent = Math.round(l.speed);
+        document.getElementById('metricMotionState').textContent = Math.round(l.speed) > 2 ? 'En movimiento' : 'Detenido';
+        document.getElementById('metricBattery').textContent = l.battery != null ? Math.round(l.battery) : '--';
+        document.getElementById('batteryFill').style.width = `${l.battery != null ? Math.round(l.battery) : 0}%`;
+        document.getElementById('metricCount').textContent = v.points.length;
+        document.getElementById('metricCountSub').textContent = `Puntos de ${v.deviceId}`;
+      } else {
+        focusEl.innerHTML = `Flota: <strong style="color:#38bdf8;">${vehiclesMap.size}</strong>`;
+        document.getElementById('selectedDevicePill').textContent = `Toda la flota (${vehiclesMap.size})`;
+        let tot = 0, last = null;
+        for (const v of vehiclesMap.values()) { tot += v.points.length; if (v.points.length > 0) { const p = v.points[v.points.length - 1]; if (!last || new Date(p.created_at) > new Date(last.created_at)) last = p; } }
+        document.getElementById('metricTime').textContent = last ? formatTime(last.created_at) : '--:--:--';
+        document.getElementById('metricDate').textContent = last ? last.device_id : 'Sin reportes';
+        document.getElementById('metricSpeed').textContent = last ? Math.round(last.speed) : '--';
+        document.getElementById('metricCount').textContent = tot;
+      }
+
+      const stopsList = document.getElementById('stopsList');
+      stopsLayerGroup.clearLayers();
+      const stops = (selectedDeviceId && vehiclesMap.has(selectedDeviceId) ? vehiclesMap.get(selectedDeviceId).stops : Array.from(vehiclesMap.values()).flatMap((v) => v.stops))
+        .sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
+      document.getElementById('stopsCountBadge').textContent = stops.length;
+      if (stops.length === 0) { stopsList.innerHTML = `<div class="empty-state">Sin detenciones (&lt;40 m, &gt;3 min).</div>`; }
+      else {
+        stopsList.innerHTML = '';
+        stops.forEach((s) => {
+          const m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className:'', html:`<div class="stop-pin" style="border-color:${s.color};">P</div>`, iconSize:[24,24], iconAnchor:[12,12] }) })
+            .bindPopup(`<strong>${escapeHtml(s.deviceId)} — Detención #${s.index}</strong><br/>${formatDuration(s.durationMs)}`).addTo(stopsLayerGroup);
+          const card = document.createElement('div');
+          card.className = 'stop-card'; card.style.borderLeftColor = s.color;
+          card.innerHTML = `<div class="stop-card-top"><div class="stop-title"><span class="stop-device-tag" style="color:${s.color};">${escapeHtml(s.deviceId)}</span>#${s.index}</div><div class="stop-duration-badge">${formatDuration(s.durationMs)}</div></div><div class="stop-times"><span>Inicio <strong>${formatTime(s.startTime)}</strong></span><span>Fin <strong>${formatTime(s.endTime)}</strong></span></div><div class="stop-footer"><span class="stop-coords">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</span><button class="btn-center-stop" type="button">Ver</button></div>`;
+          card.querySelector('.btn-center-stop').addEventListener('click', () => {
+            document.body.setAttribute('data-mobile-tab', 'map');
+            document.querySelectorAll('.mobile-tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'map'));
+            setTimeout(() => { map.invalidateSize(); map.flyTo([s.lat, s.lng], 17); m.openPopup(); }, 100);
+          });
+          stopsList.appendChild(card);
+        });
+      }
+      document.getElementById('btnExportCsv').disabled = (vehiclesMap.size === 0);
+    }
+
+    async function fetchAllLogsForRange(startISO, endISO) {
+      const pageSize = 1000; let from = 0; const all = [];
+      while (true) {
+        const { data, error } = await db.from(TABLE_NAME).select('id, device_id, lat, lng, speed, battery, created_at')
+          .gte('created_at', startISO).lte('created_at', endISO).order('created_at', { ascending: true }).range(from, from + pageSize - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        all.push(...data);
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+      return all;
+    }
+
+    async function loadLogsForDate(dateStr) {
+      activeDateStr = dateStr;
+      isLiveMode = (dateStr === getTodayChileDateStr());
+      const modeEl = document.getElementById('modeIndicator');
+      modeEl.className = `mode-indicator ${isLiveMode ? 'live' : 'history'}`;
+      modeEl.textContent = isLiveMode ? 'En vivo (Hoy)' : `Histórico: ${formatDisplayDateFromStr(dateStr)}`;
+      refreshRealtimePill();
+      clearFleetState(); selectedDeviceId = null; renderSidebar();
+      try {
+        const [rows] = await Promise.all([
+          fetchAllLogsForRange(getChileTimestampISO(dateStr, 0, 0, 0, 0), getChileTimestampISO(dateStr, 23, 59, 59, 999)),
+          loadPlannedRoutesForDate(dateStr)
+        ]);
+        if (rows.length > 0) addPointsToFleet(rows, false);
+        else renderSidebar();
+        fitAllFleet();
+      } catch (err) { mostrarToastAlerta('Error Supabase', err.message, 'error'); }
+    }
+
+    function subscribeRealtime() {
+      realtimeConnectionState = 'connecting'; refreshRealtimePill();
+      db.channel('gps_logs_fleet_channel')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: TABLE_NAME }, (p) => { if (isLiveMode && p.new) addPointsToFleet([p.new], true); })
+        .subscribe((st) => { realtimeConnectionState = st === 'SUBSCRIBED' ? 'online' : 'error'; refreshRealtimePill(); });
+    }
+
+    function subscribeEntregasRealtime() {
+      db.channel('alertas_entregas_valtek')
+        .on('postgres_changes', { event: '*', schema: 'public', table: ENTREGAS_TABLE }, (payload) => {
+          if (payload.eventType === 'INSERT' && payload.new && payload.new.fecha === activeDateStr) loadPlannedRoutesForDate(activeDateStr);
+          else if (payload.eventType === 'UPDATE' && payload.new) {
+            const idx = plannedStops.findIndex((s) => s.id === payload.new.id);
+            if (idx !== -1) { plannedStops[idx] = { ...plannedStops[idx], ...payload.new }; renderPlannedRoutesOnMap(); }
+            if (payload.new.estado !== 'Pendiente') {
+              reproducirSonidoAlerta();
+              mostrarToastAlerta(`${payload.new.device_id || 'Camión'} — ${payload.new.estado}`, payload.new.nombre_cliente || 'Cliente', 'ok');
+            }
+          }
+        }).subscribe();
+    }
+
+    document.getElementById('btnExportCsv').addEventListener('click', () => {
+      const pts = selectedDeviceId && vehiclesMap.has(selectedDeviceId) ? vehiclesMap.get(selectedDeviceId).points : Array.from(vehiclesMap.values()).flatMap((v) => v.points);
+      if (pts.length === 0) return;
+      const lines = [['Vehículo','Fecha','Hora','Velocidad','Batería','Lat','Lng','Link'].join(';')];
+      for (const p of pts) lines.push([p.device_id, formatDate(p.created_at), formatTime(p.created_at), Math.round(p.speed), p.battery ?? '', p.lat, p.lng, `https://maps.google.com/?q=${p.lat},${p.lng}`].map(csvEscape).join(';'));
+      downloadBlob(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `reporte_gps_${activeDateStr}.csv`);
+    });
+
+    const datePickerEl = document.getElementById('datePicker');
+    datePickerEl.addEventListener('change', (e) => loadLogsForDate(e.target.value || getTodayChileDateStr()));
+    document.getElementById('btnSidebarViewAll').addEventListener('click', () => selectVehicle(null, false));
+    document.getElementById('btnMapViewAll').addEventListener('click', () => selectVehicle(null, false));
+    document.getElementById('btnMapCenterSelected').addEventListener('click', () => {
+      if (selectedDeviceId && vehiclesMap.has(selectedDeviceId) && vehiclesMap.get(selectedDeviceId).points.length > 0) {
+        const l = vehiclesMap.get(selectedDeviceId).points[vehiclesMap.get(selectedDeviceId).points.length - 1];
+        map.flyTo([l.lat, l.lng], 16);
+      } else fitAllFleet();
+    });
+
+    (async function init() {
+      actualizarBotonNotif();
+      const todayChile = getTodayChileDateStr();
+      datePickerEl.value = todayChile;
+      await loadLogsForDate(todayChile);
+      subscribeRealtime();
+      subscribeEntregasRealtime();
+    })();
+  </script>
+</body>
+</html>
