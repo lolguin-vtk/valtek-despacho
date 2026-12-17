@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Panel de Flota GPS — Santiago RM</title>
 
   <!-- Leaflet CSS -->
@@ -44,7 +44,7 @@
 
     .app-layout {
       display: grid;
-      grid-template-columns: 1fr 440px;
+      grid-template-columns: 1fr 430px;
       height: 100vh;
       width: 100vw;
     }
@@ -54,27 +54,35 @@
     #map { height: 100%; width: 100%; z-index: 1; background: #0b111e; }
 
     .map-overlay-top {
-      position: absolute; top: 16px; left: 16px; right: 16px; z-index: 500;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      pointer-events: none;
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 500;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+      pointer-events: none; flex-wrap: wrap;
     }
-    .map-pill-group { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; }
+    .map-pill-group { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
 
     .map-badge {
       background: rgba(15, 22, 35, 0.92); backdrop-filter: blur(10px);
-      border: 1px solid var(--border); border-radius: 10px; padding: 8px 14px;
-      display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow);
-      font-size: 13px; font-weight: 600;
+      border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px;
+      display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow);
+      font-size: 12.5px; font-weight: 600;
     }
 
     .map-btn {
       background: rgba(15, 22, 35, 0.92); backdrop-filter: blur(10px);
       border: 1px solid var(--border); color: var(--text-primary);
-      border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 500;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      border-radius: 9px; padding: 7px 11px; font-size: 12px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
       box-shadow: var(--shadow); transition: all 0.15s ease;
     }
     .map-btn:hover { background: var(--bg-card-hover); border-color: var(--accent-blue); }
+    .map-btn.active-toggle {
+      border-color: rgba(56, 189, 248, 0.65); color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .map-btn.heat-active {
+      border-color: rgba(245, 158, 11, 0.7); color: #fde68a;
+      background: rgba(245, 158, 11, 0.2);
+    }
     .map-btn.notif-active {
       border-color: rgba(16, 185, 129, 0.45); color: #34d399;
       background: rgba(16, 185, 129, 0.12);
@@ -83,17 +91,13 @@
       border-color: rgba(239, 68, 68, 0.45); color: #fca5a5;
       background: rgba(239, 68, 68, 0.1);
     }
-    .map-btn.danger-outline:hover {
-      background: rgba(239, 68, 68, 0.22); border-color: var(--accent-red);
-    }
 
     .leaflet-control-zoom a {
       background-color: var(--bg-panel) !important; color: var(--text-primary) !important;
       border-color: var(--border) !important;
     }
-    .leaflet-control-zoom a:hover { background-color: var(--bg-card-hover) !important; }
     .leaflet-control-attribution {
-      background: rgba(9, 13, 22, 0.85) !important; color: var(--text-muted) !important; font-size: 11px !important;
+      background: rgba(9, 13, 22, 0.85) !important; color: var(--text-muted) !important; font-size: 10px !important;
     }
     .leaflet-control-attribution a { color: var(--accent-cyan) !important; }
     .leaflet-popup-content-wrapper, .leaflet-popup-tip {
@@ -104,29 +108,29 @@
 
     .truck-marker-wrapper { position: relative; display: flex; align-items: center; justify-content: center; }
     .truck-pulse {
-      position: absolute; width: 44px; height: 44px; border-radius: 50%;
+      position: absolute; width: 42px; height: 42px; border-radius: 50%;
       animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
     }
     .truck-pin {
-      position: relative; width: 34px; height: 34px; border-radius: 50%;
+      position: relative; width: 32px; height: 32px; border-radius: 50%;
       border: 2.5px solid #ffffff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
-      display: flex; align-items: center; justify-content: center; color: #ffffff;
+      display: flex; align-items: center; justify-content: center; font-size: 15px;
     }
     .truck-label {
-      position: absolute; top: -22px; left: 50%; transform: translateX(-50%);
+      position: absolute; top: -21px; left: 50%; transform: translateX(-50%);
       background: rgba(9, 13, 22, 0.92); border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #f8fafc; font-size: 10.5px; font-weight: 700; padding: 1px 6px;
-      border-radius: 5px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      color: #f8fafc; font-size: 10px; font-weight: 700; padding: 1px 6px;
+      border-radius: 5px; white-space: nowrap; pointer-events: none;
     }
     .stop-pin {
       width: 24px; height: 24px; border-radius: 50%; background: var(--accent-amber);
       border: 2px solid #0f1623; color: #090d16; font-weight: 800; font-size: 11px;
-      display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+      display: flex; align-items: center; justify-content: center;
     }
     .route-pin {
       width: 28px; height: 28px; border-radius: 50%; border: 2px solid #ffffff;
       color: #ffffff; font-weight: 800; font-size: 12px;
-      display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,0.65);
+      display: flex; align-items: center; justify-content: center;
     }
     .route-pin.pendiente { background: #3b82f6; }
     .route-pin.entregado { background: #10b981; }
@@ -135,7 +139,7 @@
     .bodega-pin {
       width: 30px; height: 30px; border-radius: 8px; background: #0f172a;
       border: 2px solid #38bdf8; color: #38bdf8; font-size: 15px;
-      display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 12px rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center;
     }
 
     @keyframes pulse-ring {
@@ -143,25 +147,25 @@
       75%, 100% { transform: scale(1.6); opacity: 0; }
     }
 
-    /* ================= PANEL LATERAL DERECHO ================= */
+    /* ================= PANEL LATERAL ================= */
     .sidebar {
       background: var(--bg-panel); border-left: 1px solid var(--border);
       display: flex; flex-direction: column; height: 100vh; overflow: hidden;
     }
     .sidebar-header {
-      padding: 15px 18px 12px; border-bottom: 1px solid var(--border);
+      padding: 14px 16px 12px; border-bottom: 1px solid var(--border);
       display: flex; flex-direction: column; gap: 10px;
     }
-    .header-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .brand-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .header-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .brand-title { font-size: 15.5px; font-weight: 700; }
     .mode-indicator {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
-      margin-top: 5px; padding: 3px 9px; border-radius: 6px;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600;
+      margin-top: 4px; padding: 3px 8px; border-radius: 6px;
     }
     .mode-indicator.live { background: rgba(16, 185, 129, 0.12); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
     .mode-indicator.history { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
     .status-pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px;
       font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--bg-card); white-space: nowrap;
     }
     .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
@@ -185,25 +189,21 @@
     }
     .btn-export {
       background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4);
-      color: #34d399; border-radius: 9px; padding: 8px 12px; font-size: 12.5px; font-weight: 600;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      color: #34d399; border-radius: 9px; padding: 8px 11px; font-size: 12px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
     }
-    .btn-export:hover:not(:disabled) { background: rgba(16, 185, 129, 0.24); border-color: #34d399; }
     .btn-export:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .sidebar-content {
-      flex: 1; overflow-y: auto; padding: 15px 18px 20px; display: flex; flex-direction: column; gap: 18px;
+      flex: 1; overflow-y: auto; padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 16px;
     }
-    .sidebar-content::-webkit-scrollbar { width: 6px; }
-    .sidebar-content::-webkit-scrollbar-thumb { background: #2b3a55; border-radius: 3px; }
     .section-title {
       font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--text-secondary); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      color: var(--text-secondary); margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .btn-view-all {
       background: var(--bg-card); border: 1px solid var(--border); color: var(--text-secondary);
       font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 7px; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 5px;
     }
     .btn-view-all.active { background: rgba(56, 189, 248, 0.15); border-color: var(--accent-cyan); color: var(--accent-cyan); }
 
@@ -212,11 +212,10 @@
       width: 100%; text-align: left; background: var(--bg-card); border: 1px solid var(--border);
       border-radius: 11px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 7px; color: var(--text-primary);
     }
-    .fleet-card:hover { background: var(--bg-card-hover); border-color: #364b6e; }
     .fleet-card.active { background: rgba(59, 130, 246, 0.1); }
     .fleet-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .fleet-id-wrap { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; }
-    .fleet-color-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 8px currentColor; }
+    .fleet-color-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .motion-pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
     .motion-pill.moving { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
     .motion-pill.parked { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
@@ -224,13 +223,13 @@
     .fleet-card-stats strong { color: var(--text-primary); }
 
     .selected-device-pill {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;
-      color: var(--text-primary); background: var(--bg-card); border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; color: var(--text-primary);
+      background: var(--bg-card); border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px;
     }
-    .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .metric-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
-    .metric-label { font-size: 11.5px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
-    .metric-value { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+    .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .metric-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; display: flex; flex-direction: column; gap: 4px; }
+    .metric-label { font-size: 11.5px; color: var(--text-secondary); }
+    .metric-value { font-size: 19px; font-weight: 700; color: var(--text-primary); }
     .metric-sub { font-size: 11px; color: var(--text-muted); }
     .battery-bar { width: 100%; height: 5px; background: #0b111e; border-radius: 999px; overflow: hidden; margin-top: 4px; }
     .battery-fill { height: 100%; width: 0%; background: var(--accent-green); border-radius: 999px; transition: width 0.3s ease; }
@@ -239,18 +238,18 @@
       background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3);
       font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700;
     }
-    .stops-list { display: flex; flex-direction: column; gap: 10px; }
+    .stops-list { display: flex; flex-direction: column; gap: 9px; }
     .stop-card {
       background: var(--bg-card); border: 1px solid var(--border); border-left: 3px solid var(--accent-amber);
-      border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+      border-radius: 10px; padding: 11px; display: flex; flex-direction: column; gap: 7px;
     }
     .stop-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .stop-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .stop-device-tag { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.15); background: rgba(9, 13, 22, 0.6); }
-    .stop-duration-badge { font-size: 11.5px; font-weight: 700; color: #fbbf24; background: rgba(245, 158, 11, 0.12); padding: 3px 8px; border-radius: 6px; }
+    .stop-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .stop-device-tag { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(9, 13, 22, 0.6); }
+    .stop-duration-badge { font-size: 11px; font-weight: 700; color: #fbbf24; background: rgba(245, 158, 11, 0.12); padding: 3px 8px; border-radius: 6px; }
     .stop-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; color: var(--text-secondary); background: rgba(9, 13, 22, 0.5); padding: 7px 10px; border-radius: 8px; }
     .stop-times span strong { color: var(--text-primary); display: block; margin-top: 2px; }
-    .stop-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .stop-footer { display: flex; justify-content: space-between; align-items: center; }
     .stop-coords { font-size: 11px; color: var(--text-muted); font-family: ui-monospace, monospace; }
     .btn-center-stop {
       background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35);
@@ -258,111 +257,115 @@
     }
     .empty-state {
       background: var(--bg-card); border: 1px dashed var(--border); border-radius: 10px;
-      padding: 16px 14px; text-align: center; color: var(--text-secondary); font-size: 12.5px; line-height: 1.5;
+      padding: 15px 12px; text-align: center; color: var(--text-secondary); font-size: 12.5px;
     }
 
-    /* ================= MODALES (CLAVE ADMIN Y CIERRE DE MES) ================= */
+    /* ================= BARRA DE PESTAÑAS MÓVIL ================= */
+    .mobile-tabs {
+      display: none;
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 1500;
+      background: rgba(15, 22, 35, 0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      grid-template-columns: repeat(3, 1fr);
+      height: 58px;
+    }
+    .mobile-tab-btn {
+      background: transparent; border: none; color: var(--text-secondary);
+      font-size: 12px; font-weight: 600; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+    }
+    .mobile-tab-btn.active { color: var(--accent-cyan); background: rgba(56, 189, 248, 0.08); }
+
+    /* ================= MODALES ================= */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px);
       z-index: 20000; display: none; align-items: center; justify-content: center; padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 460px; background: var(--bg-panel); border: 1px solid var(--border);
-      border-radius: 14px; box-shadow: 0 24px 48px rgba(0,0,0,0.7); padding: 20px; display: flex; flex-direction: column; gap: 14px;
+      width: 100%; max-width: 440px; background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 13px;
     }
     .modal-header { display: flex; justify-content: space-between; align-items: center; }
-    .modal-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-    .modal-close { background: transparent; border: none; color: var(--text-muted); font-size: 22px; cursor: pointer; line-height: 1; }
-    .modal-close:hover { color: var(--text-primary); }
-    .modal-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
+    .modal-title { font-size: 15.5px; font-weight: 700; }
+    .modal-close { background: transparent; border: none; color: var(--text-muted); font-size: 22px; cursor: pointer; }
+    .modal-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
     .modal-checkbox-row {
       display: flex; align-items: flex-start; gap: 10px; background: var(--bg-card);
-      border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; font-size: 12.5px; color: var(--text-secondary);
-      cursor: pointer;
+      border: 1px solid var(--border); border-radius: 9px; padding: 10px; font-size: 12px; color: var(--text-secondary);
     }
-    .modal-checkbox-row input { margin-top: 2px; cursor: pointer; }
     .modal-status {
-      font-size: 12.5px; padding: 9px 12px; border-radius: 8px; background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.3); color: #7dd3fc; display: none; line-height: 1.4;
+      font-size: 12px; padding: 9px 11px; border-radius: 8px; background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3); color: #7dd3fc; display: none;
     }
     .modal-status.show { display: block; }
     .modal-status.error { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
     .modal-status.ok { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
-    .modal-actions { display: flex; flex-direction: column; gap: 9px; }
-    .btn-modal-primary {
-      background: #2563eb; border: none; color: #fff; padding: 11px 14px; border-radius: 9px;
-      font-size: 13.5px; font-weight: 700; cursor: pointer;
-    }
-    .btn-modal-primary:hover:not(:disabled) { background: #1d4ed8; }
-    .btn-modal-danger {
-      background: #dc2626; border: none; color: #fff; padding: 11px 14px; border-radius: 9px;
-      font-size: 13.5px; font-weight: 700; cursor: pointer;
-    }
-    .btn-modal-danger:hover:not(:disabled) { background: #b91c1c; }
+    .modal-actions { display: flex; flex-direction: column; gap: 8px; }
+    .btn-modal-primary { background: #2563eb; border: none; color: #fff; padding: 11px; border-radius: 9px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+    .btn-modal-danger { background: #dc2626; border: none; color: #fff; padding: 11px; border-radius: 9px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
     .btn-modal-primary:disabled, .btn-modal-danger:disabled { opacity: 0.4; cursor: not-allowed; }
 
-    /* ================= ALERTAS EN TIEMPO REAL ================= */
+    /* ================= TOASTS ================= */
     .toast-container {
       position: fixed; bottom: 18px; left: 18px; z-index: 10000;
-      display: flex; flex-direction: column; gap: 10px; max-width: 360px; pointer-events: none;
+      display: flex; flex-direction: column; gap: 10px; max-width: 340px; pointer-events: none;
     }
     .toast-alerta {
-      pointer-events: auto; background: rgba(15, 22, 35, 0.96); backdrop-filter: blur(10px);
-      color: var(--text-primary); border: 1px solid var(--border); border-left: 5px solid var(--accent-green);
-      border-radius: 11px; padding: 12px 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); font-size: 13px;
+      pointer-events: auto; background: rgba(15, 22, 35, 0.96); color: var(--text-primary);
+      border: 1px solid var(--border); border-left: 5px solid var(--accent-green);
+      border-radius: 10px; padding: 11px 13px; font-size: 12.5px;
     }
     .toast-alerta.obs { border-left-color: var(--accent-amber); }
     .toast-alerta.error { border-left-color: var(--accent-red); }
-    .toast-alerta-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
-    .toast-alerta-close { background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; }
+    .toast-alerta-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+    .toast-alerta-close { background: transparent; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer; }
 
-    @media (max-width: 960px) {
-      .app-layout { grid-template-columns: 1fr; grid-template-rows: 48vh 52vh; }
-      .sidebar { height: 52vh; border-left: none; border-top: 1px solid var(--border); }
-      .toast-container { bottom: auto; top: 66px; left: 12px; right: 12px; max-width: none; }
+    /* ================= RESPONSIVE MÓVIL ================= */
+    @media (max-width: 900px) {
+      .app-layout { display: block; height: calc(100vh - 58px); width: 100vw; }
+      .mobile-tabs { display: grid; }
+      .map-section, .sidebar { height: calc(100vh - 58px); width: 100vw; border: none; }
+      body[data-mobile-tab="map"] .sidebar { display: none; }
+      body[data-mobile-tab="fleet"] .map-section,
+      body[data-mobile-tab="stops"] .map-section { display: none; }
+      body[data-mobile-tab="fleet"] .stops-section { display: none; }
+      body[data-mobile-tab="stops"] .fleet-section,
+      body[data-mobile-tab="stops"] .metrics-section { display: none; }
+      .toast-container { bottom: 68px; left: 10px; right: 10px; max-width: none; }
+      .map-overlay-top { top: 8px; left: 8px; right: 8px; }
+      .map-badge { padding: 6px 10px; font-size: 11.5px; }
+      .map-btn { padding: 6px 9px; font-size: 11.5px; }
     }
   </style>
 </head>
-<body>
+<body data-mobile-tab="map">
   <div class="app-layout">
     <!-- MAPA PRINCIPAL -->
     <main class="map-section" id="mapSection">
       <div class="map-overlay-top">
         <div class="map-pill-group">
           <div class="map-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 17h4V5H2v12h3"/>
-              <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5"/>
-              <circle cx="7.5" cy="17.5" r="2.5"/>
-              <circle cx="17.5" cy="17.5" r="2.5"/>
-            </svg>
-            <span id="mapFocusText">Flota: <strong style="color:#38bdf8;">0 vehículos</strong></span>
+            <span id="mapFocusText">Flota: <strong style="color:#38bdf8;">0</strong></span>
             <span style="color:var(--border);">|</span>
-            <span style="color:var(--text-secondary); font-weight:500;">Santiago, RM</span>
+            <span style="color:var(--text-secondary);">RM</span>
           </div>
+          <button class="map-btn active-toggle" id="btnToggleOsrm" title="Ajustar recorrido a las calles con OSRM">🛣️ Calles</button>
+          <button class="map-btn heat-active" id="btnToggleHeatmap" title="Mostrar zonas recorridas (mapa de calor)">🔥 Calor</button>
         </div>
 
         <div class="map-pill-group">
-          <button class="map-btn danger-outline" id="btnOpenCierreMes" title="Descargar respaldo completo del mes y limpiar Supabase (requiere clave)">
-            🔒 Cierre de mes
-          </button>
-          <button class="map-btn" id="btnActivarNotif" title="Activar alertas con sonido y notificaciones al actualizar entregas">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-            Activar alertas
-          </button>
-          <button class="map-btn" id="btnMapViewAll" title="Encuadrar a toda la flota en el mapa">Ver todos</button>
-          <button class="map-btn" id="btnMapCenterSelected" title="Centrar mapa en el vehículo seleccionado">Centrar</button>
+          <button class="map-btn danger-outline" id="btnOpenCierreMes" title="Cierre de mes">🔒</button>
+          <button class="map-btn" id="btnActivarNotif" title="Activar alertas">🔔</button>
+          <button class="map-btn" id="btnMapViewAll" title="Ver toda la flota">Todos</button>
+          <button class="map-btn" id="btnMapCenterSelected" title="Centrar">Centrar</button>
         </div>
       </div>
 
       <div id="map"></div>
     </main>
 
-    <!-- PANEL LATERAL DERECHO -->
+    <!-- PANEL LATERAL -->
     <aside class="sidebar">
       <header class="sidebar-header">
         <div class="header-top-row">
@@ -370,845 +373,4 @@
             <div class="brand-title">Centro de Monitoreo GPS</div>
             <div class="mode-indicator live" id="modeIndicator">En vivo (Hoy)</div>
           </div>
-          <div class="status-pill connecting" id="realtimeStatus">
-            <span class="status-dot"></span>
-            <span id="realtimeText">Conectando...</span>
-          </div>
-        </div>
-
-        <div class="history-toolbar">
-          <div class="date-input-wrap">
-            <label for="datePicker">Fecha:</label>
-            <input type="date" id="datePicker" />
-          </div>
-          <button class="btn-export" id="btnExportCsv" type="button">Exportar CSV</button>
-        </div>
-      </header>
-
-      <div class="sidebar-content">
-        <section>
-          <div class="section-title">
-            <span>Flota detectada (<span id="fleetCountBadge">0</span>)</span>
-            <button class="btn-view-all active" id="btnSidebarViewAll" type="button">Ver todos</button>
-          </div>
-          <div class="fleet-list" id="fleetList">
-            <div class="empty-state">Esperando señales GPS en <code>gps_logs</code>...</div>
-          </div>
-        </section>
-
-        <section>
-          <div class="section-title">
-            <span>Estado actual</span>
-            <span class="selected-device-pill" id="selectedDevicePill">Toda la flota</span>
-          </div>
-          <div class="metrics-grid">
-            <div class="metric-card">
-              <div class="metric-label">Último reporte</div>
-              <div class="metric-value" id="metricTime">--:--:--</div>
-              <div class="metric-sub" id="metricDate">Sin reportes</div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-label">Velocidad actual</div>
-              <div class="metric-value"><span id="metricSpeed">--</span> <span style="font-size:13px; color:var(--text-secondary);">km/h</span></div>
-              <div class="metric-sub" id="metricMotionState">Estado: —</div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-label">Batería</div>
-              <div class="metric-value"><span id="metricBattery">--</span><span style="font-size:14px; color:var(--text-secondary);">%</span></div>
-              <div class="battery-bar"><div class="battery-fill" id="batteryFill"></div></div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-label">Total de puntos</div>
-              <div class="metric-value" id="metricCount">0</div>
-              <div class="metric-sub" id="metricCountSub">Registros GPS</div>
-            </div>
-          </div>
-        </section>
-
-        <section style="display:flex; flex-direction:column; flex:1;">
-          <div class="section-title">
-            <span>Detenciones (&lt;40 m, &gt;3 min)</span>
-            <span class="stops-header-badge" id="stopsCountBadge">0</span>
-          </div>
-          <div class="stops-list" id="stopsList">
-            <div class="empty-state">No se han detectado detenciones superiores a 3 minutos.</div>
-          </div>
-        </section>
-      </div>
-    </aside>
-  </div>
-
-  <!-- MODAL CLAVE ADMINISTRADOR (CENSURADA) -->
-  <div class="modal-backdrop" id="authAdminModal">
-    <div class="modal-card" style="max-width: 360px;">
-      <div class="modal-header">
-        <div class="modal-title">🔒 Clave de administrador</div>
-        <button type="button" class="modal-close" id="btnCloseAuthModal">&times;</button>
-      </div>
-      <div class="date-input-wrap" style="padding: 8px 12px;">
-        <input
-          type="password"
-          id="adminPassInput"
-          placeholder="Ingresa la clave..."
-          autocomplete="off"
-          style="background:transparent; border:none; color:#f1f5f9; width:100%; font-size:14px; outline:none;"
-        />
-      </div>
-      <div class="modal-status error" id="authErrorMsg" style="display:none;">
-        Clave incorrecta. Intenta nuevamente.
-      </div>
-      <button type="button" class="btn-modal-primary" id="btnSubmitAdminPass">
-        Ingresar
-      </button>
-    </div>
-  </div>
-
-  <!-- MODAL CIERRE DE MES (SOLO ADMINISTRADOR) -->
-  <div class="modal-backdrop" id="cierreMesModal">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-title">🔒 Cierre de mes y limpieza</div>
-        <button type="button" class="modal-close" id="btnCloseCierreMes">&times;</button>
-      </div>
-      <p class="modal-desc">
-        Primero descarga el respaldo completo del mes seleccionado (<strong>CSV de entregas</strong>, <strong>CSV de GPS</strong> y <strong>ZIP con todas las fotos</strong>). Una vez descargado se habilita el botón para limpiar Supabase.
-      </p>
-
-      <div class="date-input-wrap">
-        <label for="cierreMonthInput">Mes a cerrar:</label>
-        <input type="month" id="cierreMonthInput" />
-      </div>
-
-      <label class="modal-checkbox-row">
-        <input type="checkbox" id="chkDeleteGpsLogs" />
-        <span><strong>También borrar puntos GPS (<code>gps_logs</code>)</strong> de este mes. (Déjalo desmarcado si quieres seguir viendo los recorridos antiguos en el mapa.)</span>
-      </label>
-
-      <div class="modal-status" id="cierreStatus"></div>
-
-      <div class="modal-actions">
-        <button type="button" class="btn-modal-primary" id="btnDescargarRespaldoMes">
-          1. Descargar respaldo completo del mes
-        </button>
-        <button type="button" class="btn-modal-danger" id="btnLimpiarMesSupabase" disabled>
-          2. Eliminar fotos y datos del mes en Supabase
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <div id="toastContainer" class="toast-container"></div>
-
-  <!-- Leaflet JS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <!-- Supabase JS v2 -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- JSZip para descargar todas las fotos en un .zip -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-
-  <script>
-    // =========================================================================
-    // 1. CONFIGURACIÓN
-    // =========================================================================
-    const SUPABASE_URL = 'https://zvbxqorqawyojtxfkdcx.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_mfpTOqT1U9d3t4SVIx9_Eg_ppWivqoR';
-    const TABLE_NAME = 'gps_logs';
-    const ENTREGAS_TABLE = 'rutas_entregas';
-    const STORAGE_BUCKET = 'cedibles-fotos';
-
-    // Clave SOLO para el botón "Cierre de mes"
-    const ADMIN_PASSWORD = 'LOM2027';
-
-    const SANTIAGO_COORDS = [-33.4489, -70.6693];
-    const BODEGA_COORDS = [-33.5492, -70.7082];
-    const STOP_RADIUS_METERS = 40;
-    const STOP_MIN_DURATION_MS = 3 * 60 * 1000;
-    const FLEET_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316'];
-
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    const vehiclesMap = new Map();
-    let plannedStops = [];
-    let selectedDeviceId = null;
-    let activeDateStr = '';
-    let isLiveMode = true;
-    let realtimeConnectionState = 'connecting';
-    let audioCtx = null;
-
-    // Estado temporal del último respaldo descargado
-    let lastBackupMonth = null;
-
-    // =========================================================================
-    // 2. MAPA LEAFLET
-    // =========================================================================
-    const map = L.map('map', { center: SANTIAGO_COORDS, zoom: 12, zoomControl: true });
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16, maxZoom: 19, attribution: 'Tiles &copy; Esri'
-    }).addTo(map);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16, maxZoom: 19
-    }).addTo(map);
-
-    const stopsLayerGroup = L.layerGroup().addTo(map);
-    const plannedRouteLayerGroup = L.layerGroup().addTo(map);
-
-    // =========================================================================
-    // 3. UTILIDADES
-    // =========================================================================
-    const timeFormatter = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-    const dateFormatter = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric' });
-    const isoDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
-
-    function getTodayChileDateStr() { return isoDateFormatter.format(new Date()); }
-    function formatDisplayDateFromStr(dateStr) { const [y, m, d] = dateStr.split('-'); return `${d}-${m}-${y}`; }
-    function formatTime(iso) { return timeFormatter.format(new Date(iso)); }
-    function formatDate(iso) { return dateFormatter.format(new Date(iso)); }
-    function escapeHtml(str) { return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-    function csvEscape(v) { const s = v === null || v === undefined ? '' : String(v); return (s.includes(';') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s; }
-    function hexToRgba(hex, alpha) { const n = parseInt(hex.replace('#',''), 16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${alpha})`; }
-    function formatDuration(ms) {
-      const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
-      return h > 0 ? `${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s` : `${m}m ${String(s).padStart(2,'0')}s`;
-    }
-    function getChileTimestampISO(dateStr, hour, minute, second, ms) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const utcTarget = Date.UTC(y, m - 1, d, hour, minute, second, ms);
-      let ts = utcTarget + 3 * 3600 * 1000;
-      const partsFmt = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-      });
-      for (let i = 0; i < 2; i++) {
-        const parts = {};
-        for (const p of partsFmt.formatToParts(new Date(ts))) parts[p.type] = p.value;
-        const h = parts.hour === '24' ? 0 : Number(parts.hour);
-        const wall = Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day), h, Number(parts.minute), Number(parts.second), ms);
-        ts += (utcTarget - wall);
-      }
-      return new Date(ts).toISOString();
-    }
-    function haversineMeters(lat1, lng1, lat2, lng2) {
-      const R = 6371000, r = (deg) => (deg * Math.PI) / 180;
-      const dLat = r(lat2 - lat1), dLng = r(lng2 - lng1);
-      const a = Math.sin(dLat/2)**2 + Math.cos(r(lat1))*Math.cos(r(lat2))*Math.sin(dLng/2)**2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-    function downloadBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = filename; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    }
-
-    // =========================================================================
-    // 4. RUTA OPTIMIZADA PLANIFICADA
-    // =========================================================================
-    function getStatusPinClass(estado) {
-      const e = String(estado || '').toLowerCase();
-      if (e.includes('entregado')) return 'entregado';
-      if (e.includes('obs')) return 'observacion';
-      if (e.includes('rechaz')) return 'rechazado';
-      return 'pendiente';
-    }
-
-    async function loadPlannedRoutesForDate(dateStr) {
-      try {
-        const { data, error } = await db
-          .from(ENTREGAS_TABLE)
-          .select('id, device_id, orden, nombre_cliente, rut, documento, direccion, estado, lat, lng, nota')
-          .eq('fecha', dateStr)
-          .order('orden', { ascending: true });
-        if (error) throw error;
-        plannedStops = (data || []).filter((s) => s.lat !== null && s.lng !== null);
-        renderPlannedRoutesOnMap();
-      } catch (err) {
-        console.warn('Error cargando rutas_entregas para mapa:', err);
-      }
-    }
-
-    function renderPlannedRoutesOnMap() {
-      plannedRouteLayerGroup.clearLayers();
-      const filtered = selectedDeviceId ? plannedStops.filter((s) => s.device_id === selectedDeviceId) : plannedStops;
-      if (filtered.length === 0) return;
-
-      const bodegaIcon = L.divIcon({
-        className: '', html: `<div class="bodega-pin" title="Origen: Avanza Park La Divisa">🏭</div>`,
-        iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -15]
-      });
-      L.marker(BODEGA_COORDS, { icon: bodegaIcon }).bindPopup('<strong>Origen Bodega</strong><br/>Avanza Park La Divisa, San Bernardo').addTo(plannedRouteLayerGroup);
-
-      const byTruck = new Map();
-      for (const s of filtered) {
-        if (!byTruck.has(s.device_id)) byTruck.set(s.device_id, []);
-        byTruck.get(s.device_id).push(s);
-      }
-
-      for (const [deviceId, stops] of byTruck.entries()) {
-        stops.sort((a, b) => (a.orden || 0) - (b.orden || 0));
-        const vehicleColor = vehiclesMap.has(deviceId) ? vehiclesMap.get(deviceId).color : '#38bdf8';
-        L.polyline([BODEGA_COORDS, ...stops.map((s) => [Number(s.lat), Number(s.lng)])], {
-          color: vehicleColor, weight: 3, opacity: 0.72, dashArray: '8, 8'
-        }).addTo(plannedRouteLayerGroup);
-
-        for (const s of stops) {
-          const icon = L.divIcon({
-            className: '', html: `<div class="route-pin ${getStatusPinClass(s.estado)}">${escapeHtml(s.orden)}</div>`,
-            iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14]
-          });
-          L.marker([Number(s.lat), Number(s.lng)], { icon }).bindPopup(`
-            <div style="font-family:'Segoe UI',sans-serif; min-width:195px; font-size:12px; line-height:1.5;">
-              <div style="font-weight:700; color:${vehicleColor};">${escapeHtml(s.device_id)} · Parada #${escapeHtml(s.orden)}</div>
-              <div style="font-weight:700; font-size:13px; margin:2px 0;">${escapeHtml(s.nombre_cliente || 'Cliente')}</div>
-              <div><strong>Doc:</strong> ${escapeHtml(s.documento || '-')}</div>
-              <div><strong>Dir:</strong> ${escapeHtml(s.direccion || '-')}</div>
-              <div><strong>Estado:</strong> ${escapeHtml(s.estado || 'Pendiente')}</div>
-              ${s.nota ? `<div><strong>Obs:</strong> ${escapeHtml(s.nota)}</div>` : ''}
-            </div>
-          `).addTo(plannedRouteLayerGroup);
-        }
-      }
-    }
-
-    // =========================================================================
-    // 5. CIERRE DE MES (CLAVE CENSURADA SOLO PARA ESTE BOTÓN)
-    // =========================================================================
-    const authAdminModal = document.getElementById('authAdminModal');
-    const adminPassInput = document.getElementById('adminPassInput');
-    const authErrorMsg = document.getElementById('authErrorMsg');
-
-    const cierreMesModal = document.getElementById('cierreMesModal');
-    const cierreMonthInput = document.getElementById('cierreMonthInput');
-    const cierreStatus = document.getElementById('cierreStatus');
-    const btnDescargarRespaldoMes = document.getElementById('btnDescargarRespaldoMes');
-    const btnLimpiarMesSupabase = document.getElementById('btnLimpiarMesSupabase');
-    const chkDeleteGpsLogs = document.getElementById('chkDeleteGpsLogs');
-
-    function setCierreStatus(msg, type = 'info') {
-      cierreStatus.textContent = msg;
-      cierreStatus.className = 'modal-status show' + (type === 'error' ? ' error' : type === 'ok' ? ' ok' : '');
-    }
-
-    function abrirCierreMesAutenticado() {
-      authAdminModal.classList.remove('open');
-      const today = getTodayChileDateStr();
-      cierreMonthInput.value = today.slice(0, 7);
-      lastBackupMonth = null;
-      btnLimpiarMesSupabase.disabled = true;
-      cierreStatus.className = 'modal-status';
-      cierreMesModal.classList.add('open');
-    }
-
-    function validarClaveAdmin() {
-      if (adminPassInput.value === ADMIN_PASSWORD) {
-        abrirCierreMesAutenticado();
-      } else {
-        authErrorMsg.style.display = 'block';
-        adminPassInput.value = '';
-        adminPassInput.focus();
-      }
-    }
-
-    document.getElementById('btnOpenCierreMes').addEventListener('click', () => {
-      adminPassInput.value = '';
-      authErrorMsg.style.display = 'none';
-      authAdminModal.classList.add('open');
-      setTimeout(() => adminPassInput.focus(), 80);
-    });
-
-    document.getElementById('btnCloseAuthModal').addEventListener('click', () => {
-      authAdminModal.classList.remove('open');
-    });
-
-    document.getElementById('btnSubmitAdminPass').addEventListener('click', validarClaveAdmin);
-    adminPassInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') validarClaveAdmin();
-    });
-
-    document.getElementById('btnCloseCierreMes').addEventListener('click', () => {
-      cierreMesModal.classList.remove('open');
-    });
-
-    cierreMonthInput.addEventListener('change', () => {
-      if (cierreMonthInput.value !== lastBackupMonth) {
-        btnLimpiarMesSupabase.disabled = true;
-      }
-    });
-
-    function getMonthRange(ym) {
-      const [y, m] = ym.split('-').map(Number);
-      const lastDay = new Date(y, m, 0).getDate();
-      const firstDate = `${y}-${String(m).padStart(2, '0')}-01`;
-      const lastDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-      return { firstDate, lastDate, startISO: getChileTimestampISO(firstDate, 0, 0, 0, 0), endISO: getChileTimestampISO(lastDate, 23, 59, 59, 999) };
-    }
-
-    function extractStoragePathFromUrl(url) {
-      const marker = `/object/public/${STORAGE_BUCKET}/`;
-      const idx = String(url || '').indexOf(marker);
-      return idx === -1 ? null : decodeURIComponent(url.slice(idx + marker.length));
-    }
-
-    async function fetchAllEntregasForMonth(firstDate, lastDate) {
-      const pageSize = 1000; let from = 0; const all = [];
-      while (true) {
-        const { data, error } = await db.from(ENTREGAS_TABLE).select('*')
-          .gte('fecha', firstDate).lte('fecha', lastDate)
-          .order('fecha', { ascending: true }).range(from, from + pageSize - 1);
-        if (error) throw error;
-        if (!data || data.length === 0) break;
-        all.push(...data);
-        if (data.length < pageSize) break;
-        from += pageSize;
-      }
-      return all;
-    }
-
-    btnDescargarRespaldoMes.addEventListener('click', async () => {
-      const ym = cierreMonthInput.value;
-      if (!ym) { setCierreStatus('Selecciona un mes válido.', 'error'); return; }
-
-      btnDescargarRespaldoMes.disabled = true;
-      btnLimpiarMesSupabase.disabled = true;
-
-      try {
-        const { firstDate, lastDate, startISO, endISO } = getMonthRange(ym);
-        setCierreStatus(`Consultando entregas y GPS de ${ym}...`);
-
-        const [entregas, gpsRows] = await Promise.all([
-          fetchAllEntregasForMonth(firstDate, lastDate),
-          fetchAllLogsForRange(startISO, endISO)
-        ]);
-
-        // 1. Descargar CSV de rutas_entregas
-        const entHeaders = ['fecha','device_id','orden','nombre_cliente','rut','documento','direccion','estado','nota','entregado_at','lat','lng','fotos_urls'];
-        const entLines = [entHeaders.join(';')];
-        const photoUrls = [];
-        for (const r of entregas) {
-          let urls = [];
-          if (Array.isArray(r.fotos_urls)) urls = r.fotos_urls;
-          else if (typeof r.fotos_urls === 'string' && r.fotos_urls.trim()) {
-            try { urls = JSON.parse(r.fotos_urls); } catch (_) { urls = [r.fotos_urls]; }
-          }
-          urls.filter(Boolean).forEach((u) => photoUrls.push(u));
-          entLines.push([
-            r.fecha, r.device_id, r.orden, r.nombre_cliente, r.rut, r.documento,
-            r.direccion, r.estado, r.nota || '', r.entregado_at || '', r.lat ?? '', r.lng ?? '', urls.join(' | ')
-          ].map(csvEscape).join(';'));
-        }
-        downloadBlob(new Blob(['\uFEFF' + entLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `rutas_entregas_${ym}.csv`);
-
-        // 2. Descargar CSV de gps_logs
-        const gpsLines = [['device_id','fecha','hora','speed','battery','lat','lng'].join(';')];
-        for (const p of gpsRows) {
-          gpsLines.push([p.device_id, formatDate(p.created_at), formatTime(p.created_at), Math.round(p.speed ?? 0), p.battery ?? '', p.lat, p.lng].map(csvEscape).join(';'));
-        }
-        downloadBlob(new Blob(['\uFEFF' + gpsLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `gps_logs_${ym}.csv`);
-
-        // 3. Descargar fotos en ZIP
-        let okPhotos = 0;
-        if (photoUrls.length > 0 && typeof JSZip !== 'undefined') {
-          const zip = new JSZip();
-          for (let i = 0; i < photoUrls.length; i++) {
-            setCierreStatus(`Empaquetando foto ${i + 1} de ${photoUrls.length} en ZIP...`);
-            try {
-              const res = await fetch(photoUrls[i]);
-              if (!res.ok) continue;
-              const blob = await res.blob();
-              const storagePath = extractStoragePathFromUrl(photoUrls[i]) || `foto_${i + 1}.jpg`;
-              zip.file(storagePath, blob);
-              okPhotos++;
-            } catch (e) { console.warn('No se pudo bajar foto:', photoUrls[i], e); }
-          }
-          const zipBlob = await zip.generateAsync({ type: 'blob' });
-          downloadBlob(zipBlob, `cedibles_${ym}.zip`);
-        }
-
-        lastBackupMonth = ym;
-        btnLimpiarMesSupabase.disabled = false;
-        setCierreStatus(
-          `✅ Respaldo de ${ym} listo: ${entregas.length} entregas, ${gpsRows.length} puntos GPS y ${okPhotos} fotos. Ya puedes pulsar el botón rojo si deseas limpiar Supabase.`,
-          'ok'
-        );
-      } catch (err) {
-        console.error('Error en respaldo de mes:', err);
-        setCierreStatus(`Error generando respaldo: ${err.message}`, 'error');
-      } finally {
-        btnDescargarRespaldoMes.disabled = false;
-      }
-    });
-
-    btnLimpiarMesSupabase.addEventListener('click', async () => {
-      const ym = cierreMonthInput.value;
-      if (!ym || ym !== lastBackupMonth) return;
-
-      const alsoDeleteGps = chkDeleteGpsLogs.checked;
-      const msg = `¿Confirmas eliminar DEFINITIVAMENTE de Supabase los datos de ${ym}?\n\n` +
-        `• Fotos en cedibles-fotos: SÍ\n` +
-        `• Filas en rutas_entregas: SÍ\n` +
-        `• Puntos en gps_logs: ${alsoDeleteGps ? 'SÍ' : 'NO (se conservan)'}`;
-      if (!confirm(msg)) return;
-
-      btnLimpiarMesSupabase.disabled = true;
-      btnDescargarRespaldoMes.disabled = true;
-
-      try {
-        const { firstDate, lastDate, startISO, endISO } = getMonthRange(ym);
-        setCierreStatus(`Eliminando fotos y registros de ${ym} en Supabase...`);
-
-        const entregas = await fetchAllEntregasForMonth(firstDate, lastDate);
-        const paths = [];
-        for (const r of entregas) {
-          let urls = [];
-          if (Array.isArray(r.fotos_urls)) urls = r.fotos_urls;
-          else if (typeof r.fotos_urls === 'string' && r.fotos_urls.trim()) {
-            try { urls = JSON.parse(r.fotos_urls); } catch (_) { urls = [r.fotos_urls]; }
-          }
-          urls.forEach((u) => {
-            const p = extractStoragePathFromUrl(u);
-            if (p) paths.push(p);
-          });
-        }
-
-        // Borrar fotos en lotes de 100
-        for (let i = 0; i < paths.length; i += 100) {
-          const batch = paths.slice(i, i + 100);
-          await db.storage.from(STORAGE_BUCKET).remove(batch);
-        }
-
-        // Borrar filas de rutas_entregas del mes
-        const { error: delEntErr } = await db.from(ENTREGAS_TABLE).delete().gte('fecha', firstDate).lte('fecha', lastDate);
-        if (delEntErr) throw delEntErr;
-
-        // Borrar gps_logs solo si marcó la casilla
-        if (alsoDeleteGps) {
-          const { error: delGpsErr } = await db.from(TABLE_NAME).delete().gte('created_at', startISO).lte('created_at', endISO);
-          if (delGpsErr) throw delGpsErr;
-        }
-
-        setCierreStatus(
-          `✅ Limpieza completada para ${ym}: ${paths.length} fotos y ${entregas.length} entregas eliminadas${alsoDeleteGps ? ' (+ puntos GPS)' : ''}.`,
-          'ok'
-        );
-        await loadLogsForDate(activeDateStr);
-      } catch (err) {
-        console.error('Error limpiando mes:', err);
-        setCierreStatus(`Error al limpiar en Supabase: ${err.message}`, 'error');
-      } finally {
-        btnDescargarRespaldoMes.disabled = false;
-      }
-    });
-
-    // =========================================================================
-    // 6. ALERTAS, FLOTA Y REALTIME
-    // =========================================================================
-    function desbloquearAudio() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        if (!audioCtx) audioCtx = new AudioCtx();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-      } catch (e) {}
-    }
-    function reproducirSonidoAlerta() {
-      try {
-        desbloquearAudio();
-        if (!audioCtx) return;
-        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
-        osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.start(); osc.stop(audioCtx.currentTime + 0.35);
-      } catch (e) {}
-    }
-    function mostrarToastAlerta(titulo, detalle, tipo = 'ok') {
-      const c = document.getElementById('toastContainer');
-      const div = document.createElement('div');
-      div.className = 'toast-alerta' + (tipo === 'obs' ? ' obs' : tipo === 'error' ? ' error' : '');
-      div.innerHTML = `<div class="toast-alerta-header"><strong>${escapeHtml(titulo)}</strong><button type="button" class="toast-alerta-close">&times;</button></div><div>${escapeHtml(detalle)}</div>`;
-      div.querySelector('.toast-alerta-close').addEventListener('click', () => div.remove());
-      c.appendChild(div);
-      setTimeout(() => { if (div.parentNode) div.remove(); }, 9000);
-    }
-    function actualizarBotonNotif() {
-      const btn = document.getElementById('btnActivarNotif');
-      if ('Notification' in window && Notification.permission === 'granted') {
-        btn.classList.add('notif-active');
-        btn.textContent = '🔔 Alertas ON';
-      }
-    }
-    document.addEventListener('click', desbloquearAudio, { once: true });
-    document.getElementById('btnActivarNotif').addEventListener('click', () => {
-      reproducirSonidoAlerta();
-      if ('Notification' in window && Notification.permission !== 'granted') {
-        Notification.requestPermission().then(actualizarBotonNotif);
-      } else { actualizarBotonNotif(); }
-    });
-
-    function subscribeEntregasRealtime() {
-      db.channel('alertas_entregas_valtek')
-        .on('postgres_changes', { event: '*', schema: 'public', table: ENTREGAS_TABLE }, (payload) => {
-          if (payload.eventType === 'INSERT' && payload.new && payload.new.fecha === activeDateStr) {
-            loadPlannedRoutesForDate(activeDateStr);
-          } else if (payload.eventType === 'UPDATE' && payload.new) {
-            const idx = plannedStops.findIndex((s) => s.id === payload.new.id);
-            if (idx !== -1) { plannedStops[idx] = { ...plannedStops[idx], ...payload.new }; renderPlannedRoutesOnMap(); }
-          }
-          const reg = payload && payload.new;
-          if (payload.eventType !== 'UPDATE' || !reg || reg.estado === 'Pendiente') return;
-          const esObs = String(reg.estado || '').toLowerCase().includes('obs') || String(reg.estado || '').toLowerCase().includes('rechaz');
-          const titulo = `${reg.device_id || 'Camión'} — ${reg.estado}`;
-          const detalle = `${reg.nombre_cliente || 'Cliente'} (Doc: ${reg.documento || '-'})` + (reg.nota ? ` · ${reg.nota}` : '');
-          reproducirSonidoAlerta();
-          mostrarToastAlerta(titulo, detalle, esObs ? 'obs' : 'ok');
-          if ('Notification' in window && Notification.permission === 'granted') new Notification(titulo, { body: detalle });
-        }).subscribe();
-    }
-
-    function createTruckIcon(deviceId, color) {
-      return L.divIcon({
-        className: 'truck-marker-wrapper',
-        html: `<div class="truck-label" style="border-color:${hexToRgba(color,0.7)};">${escapeHtml(deviceId)}</div><div class="truck-pulse" style="background:${hexToRgba(color,0.32)};"></div><div class="truck-pin" style="background:${color};">🚚</div>`,
-        iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -22]
-      });
-    }
-
-    function detectStopsForVehicle(deviceId, color, pts) {
-      for (const p of pts) p.stopObservation = '';
-      const stops = []; let i = 0;
-      while (i < pts.length - 1) {
-        const a = pts[i], sMs = new Date(a.created_at).getTime(); let last = i;
-        for (let j = i + 1; j < pts.length; j++) {
-          if (haversineMeters(a.lat, a.lng, pts[j].lat, pts[j].lng) < STOP_RADIUS_METERS) last = j; else break;
-        }
-        const dur = new Date(pts[last].created_at).getTime() - sMs;
-        if (last > i && dur > STOP_MIN_DURATION_MS) {
-          let sumLat = 0, sumLng = 0; const cnt = last - i + 1;
-          for (let k = i; k <= last; k++) { sumLat += pts[k].lat; sumLng += pts[k].lng; pts[k].stopObservation = `Detención >3 min (#${stops.length+1})`; }
-          stops.push({ deviceId, color, index: stops.length + 1, startTime: a.created_at, endTime: pts[last].created_at, durationMs: dur, lat: sumLat / cnt, lng: sumLng / cnt });
-          i = last + 1;
-        } else i++;
-      }
-      return stops;
-    }
-
-    function clearFleetState() {
-      for (const v of vehiclesMap.values()) { if (v.polyline) map.removeLayer(v.polyline); if (v.marker) map.removeLayer(v.marker); }
-      vehiclesMap.clear(); stopsLayerGroup.clearLayers();
-    }
-
-    function getOrCreateVehicle(deviceId) {
-      if (vehiclesMap.has(deviceId)) return vehiclesMap.get(deviceId);
-      const color = FLEET_PALETTE[vehiclesMap.size % FLEET_PALETTE.length];
-      const v = { deviceId, color, points: [], pointIds: new Set(), stops: [], polyline: L.polyline([], { color, weight: 4, opacity: 0.88 }).addTo(map), marker: null };
-      vehiclesMap.set(deviceId, v);
-      return v;
-    }
-
-    function addPointsToFleet(rows, isRealtime = false) {
-      const touched = new Set();
-      for (const r of rows) {
-        if (!r || !r.device_id) continue;
-        const lat = Number(r.lat), lng = Number(r.lng);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-        const v = getOrCreateVehicle(String(r.device_id).trim());
-        if (r.id != null && v.pointIds.has(r.id)) continue;
-        if (r.id != null) v.pointIds.add(r.id);
-        v.points.push({ id: r.id, device_id: v.deviceId, lat, lng, speed: Number(r.speed ?? 0), battery: r.battery != null ? Number(r.battery) : null, created_at: r.created_at, stopObservation: '' });
-        touched.add(v.deviceId);
-      }
-      if (touched.size === 0) return;
-      for (const id of touched) {
-        const v = vehiclesMap.get(id);
-        v.points.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-        v.stops = detectStopsForVehicle(v.deviceId, v.color, v.points);
-        updateVehicleOnMap(v);
-      }
-      if (isRealtime && selectedDeviceId && touched.has(selectedDeviceId)) {
-        const s = vehiclesMap.get(selectedDeviceId);
-        if (s && s.points.length > 0) map.panTo([s.points[s.points.length - 1].lat, s.points[s.points.length - 1].lng]);
-      }
-      renderSidebar();
-      renderPlannedRoutesOnMap();
-    }
-
-    function updateVehicleOnMap(v) {
-      v.polyline.setLatLngs(v.points.map((p) => [p.lat, p.lng]));
-      const dim = selectedDeviceId !== null && selectedDeviceId !== v.deviceId;
-      v.polyline.setStyle({ opacity: dim ? 0.35 : 0.9, weight: dim ? 3 : 4.5 });
-      if (v.points.length > 0) {
-        const l = v.points[v.points.length - 1];
-        const html = `<div style="font-size:12px;"><strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong><br/>Vel: ${Math.round(l.speed)} km/h<br/>Bat: ${l.battery != null ? Math.round(l.battery)+'%' : 'N/D'}<br/>Hora: ${formatTime(l.created_at)}</div>`;
-        if (!v.marker) {
-          v.marker = L.marker([l.lat, l.lng], { icon: createTruckIcon(v.deviceId, v.color) }).addTo(map).bindPopup(html);
-          v.marker.on('click', () => selectVehicle(v.deviceId, false));
-        } else { v.marker.setLatLng([l.lat, l.lng]); v.marker.setPopupContent(html); }
-        v.marker.setOpacity(dim ? 0.55 : 1);
-      }
-    }
-
-    function selectVehicle(id, fly = true) {
-      selectedDeviceId = id;
-      for (const v of vehiclesMap.values()) updateVehicleOnMap(v);
-      renderPlannedRoutesOnMap();
-      renderSidebar();
-      if (id === null) fitAllFleet();
-      else if (fly && vehiclesMap.has(id) && vehiclesMap.get(id).points.length > 0) {
-        const v = vehiclesMap.get(id), l = v.points[v.points.length - 1];
-        map.flyTo([l.lat, l.lng], 14, { duration: 0.7 });
-        if (v.marker) v.marker.openPopup();
-      }
-    }
-
-    function fitAllFleet() {
-      const b = L.latLngBounds([]);
-      for (const v of vehiclesMap.values()) for (const p of v.points) b.extend([p.lat, p.lng]);
-      for (const s of plannedStops) b.extend([Number(s.lat), Number(s.lng)]);
-      if (b.isValid()) map.fitBounds(b, { padding: [55, 55], maxZoom: 15 });
-      else map.flyTo(SANTIAGO_COORDS, 12, { duration: 0.7 });
-    }
-
-    function refreshRealtimePill() {
-      const pill = document.getElementById('realtimeStatus'), text = document.getElementById('realtimeText');
-      if (!isLiveMode) { pill.className = 'status-pill paused'; text.textContent = 'Pausado (Histórico)'; return; }
-      if (realtimeConnectionState === 'online') { pill.className = 'status-pill online'; text.textContent = 'En vivo (Realtime)'; }
-      else if (realtimeConnectionState === 'connecting') { pill.className = 'status-pill connecting'; text.textContent = 'Conectando...'; }
-      else { pill.className = 'status-pill offline'; text.textContent = 'Desconectado'; }
-    }
-
-    function renderSidebar() {
-      const fleetList = document.getElementById('fleetList');
-      document.getElementById('fleetCountBadge').textContent = vehiclesMap.size;
-      document.getElementById('btnSidebarViewAll').classList.toggle('active', selectedDeviceId === null);
-      if (vehiclesMap.size === 0) {
-        fleetList.innerHTML = `<div class="empty-state">${isLiveMode ? 'Esperando señales GPS hoy...' : `Sin registros GPS el <strong>${formatDisplayDateFromStr(activeDateStr)}</strong>.`}</div>`;
-      } else {
-        fleetList.innerHTML = '';
-        Array.from(vehiclesMap.values()).sort((a, b) => a.deviceId.localeCompare(b.deviceId)).forEach((v) => {
-          const l = v.points[v.points.length - 1], sp = l ? Math.round(l.speed) : 0, mov = sp > 2;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = `fleet-card${selectedDeviceId === v.deviceId ? ' active' : ''}`;
-          if (selectedDeviceId === v.deviceId) btn.style.borderColor = v.color;
-          btn.innerHTML = `<div class="fleet-card-top"><div class="fleet-id-wrap"><span class="fleet-color-dot" style="background:${v.color};color:${v.color};"></span><span>${escapeHtml(v.deviceId)}</span></div><span class="motion-pill ${mov?'moving':'parked'}">${mov?'En movimiento':'Detenido'}</span></div><div class="fleet-card-stats"><span>Vel: <strong>${sp} km/h</strong></span><span>Bat: <strong>${l && l.battery!=null ? Math.round(l.battery)+'%' : 'N/D'}</strong></span><span>Pts: <strong>${v.points.length}</strong></span></div>`;
-          btn.addEventListener('click', () => selectVehicle(v.deviceId, true));
-          fleetList.appendChild(btn);
-        });
-      }
-
-      const focusEl = document.getElementById('mapFocusText');
-      if (selectedDeviceId && vehiclesMap.has(selectedDeviceId)) {
-        const v = vehiclesMap.get(selectedDeviceId), l = v.points[v.points.length - 1];
-        focusEl.innerHTML = `Vehículo: <strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong>`;
-        document.getElementById('selectedDevicePill').textContent = v.deviceId;
-        document.getElementById('metricTime').textContent = formatTime(l.created_at);
-        document.getElementById('metricDate').textContent = formatDate(l.created_at);
-        document.getElementById('metricSpeed').textContent = Math.round(l.speed);
-        document.getElementById('metricMotionState').textContent = Math.round(l.speed) > 2 ? 'Estado: En movimiento' : 'Estado: Detenido';
-        document.getElementById('metricBattery').textContent = l.battery != null ? Math.round(l.battery) : '--';
-        document.getElementById('batteryFill').style.width = `${l.battery != null ? Math.round(l.battery) : 0}%`;
-        document.getElementById('metricCount').textContent = v.points.length;
-        document.getElementById('metricCountSub').textContent = `Puntos de ${v.deviceId}`;
-      } else {
-        focusEl.innerHTML = `Flota: <strong style="color:#38bdf8;">${vehiclesMap.size} vehículos</strong>`;
-        document.getElementById('selectedDevicePill').textContent = `Toda la flota (${vehiclesMap.size})`;
-        let tot = 0, last = null;
-        for (const v of vehiclesMap.values()) { tot += v.points.length; if (v.points.length > 0) { const p = v.points[v.points.length - 1]; if (!last || new Date(p.created_at) > new Date(last.created_at)) last = p; } }
-        document.getElementById('metricTime').textContent = last ? formatTime(last.created_at) : '--:--:--';
-        document.getElementById('metricDate').textContent = last ? `Último: ${last.device_id}` : 'Sin reportes';
-        document.getElementById('metricSpeed').textContent = last ? Math.round(last.speed) : '--';
-        document.getElementById('metricCount').textContent = tot;
-      }
-
-      const stopsList = document.getElementById('stopsList');
-      stopsLayerGroup.clearLayers();
-      const stops = (selectedDeviceId && vehiclesMap.has(selectedDeviceId) ? vehiclesMap.get(selectedDeviceId).stops : Array.from(vehiclesMap.values()).flatMap((v) => v.stops))
-        .sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
-      document.getElementById('stopsCountBadge').textContent = stops.length;
-      if (stops.length === 0) { stopsList.innerHTML = `<div class="empty-state">Sin detenciones (&lt;40 m, &gt;3 min) el ${formatDisplayDateFromStr(activeDateStr)}.</div>`; }
-      else {
-        stopsList.innerHTML = '';
-        stops.forEach((s) => {
-          const m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className:'', html:`<div class="stop-pin" style="border-color:${s.color};">P</div>`, iconSize:[24,24], iconAnchor:[12,12] }) })
-            .bindPopup(`<strong>${escapeHtml(s.deviceId)} — Detención #${s.index}</strong><br/>${formatDuration(s.durationMs)}`).addTo(stopsLayerGroup);
-          const card = document.createElement('div');
-          card.className = 'stop-card'; card.style.borderLeftColor = s.color;
-          card.innerHTML = `<div class="stop-card-top"><div class="stop-title"><span class="stop-device-tag" style="color:${s.color};">${escapeHtml(s.deviceId)}</span>Detención #${s.index}</div><div class="stop-duration-badge">${formatDuration(s.durationMs)}</div></div><div class="stop-times"><span>Inicio <strong>${formatTime(s.startTime)}</strong></span><span>Fin <strong>${formatTime(s.endTime)}</strong></span></div><div class="stop-footer"><span class="stop-coords">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</span><button class="btn-center-stop" type="button">Centrar</button></div>`;
-          card.querySelector('.btn-center-stop').addEventListener('click', () => { map.flyTo([s.lat, s.lng], 17); m.openPopup(); });
-          stopsList.appendChild(card);
-        });
-      }
-      document.getElementById('btnExportCsv').disabled = (vehiclesMap.size === 0);
-    }
-
-    async function fetchAllLogsForRange(startISO, endISO) {
-      const pageSize = 1000; let from = 0; const all = [];
-      while (true) {
-        const { data, error } = await db.from(TABLE_NAME).select('id, device_id, lat, lng, speed, battery, created_at')
-          .gte('created_at', startISO).lte('created_at', endISO).order('created_at', { ascending: true }).range(from, from + pageSize - 1);
-        if (error) throw error;
-        if (!data || data.length === 0) break;
-        all.push(...data);
-        if (data.length < pageSize) break;
-        from += pageSize;
-      }
-      return all;
-    }
-
-    async function loadLogsForDate(dateStr) {
-      activeDateStr = dateStr;
-      isLiveMode = (dateStr === getTodayChileDateStr());
-      const modeEl = document.getElementById('modeIndicator');
-      modeEl.className = `mode-indicator ${isLiveMode ? 'live' : 'history'}`;
-      modeEl.textContent = isLiveMode ? 'En vivo (Hoy)' : `Histórico: ${formatDisplayDateFromStr(dateStr)}`;
-      refreshRealtimePill();
-      clearFleetState(); selectedDeviceId = null; renderSidebar();
-      try {
-        const [rows] = await Promise.all([
-          fetchAllLogsForRange(getChileTimestampISO(dateStr, 0, 0, 0, 0), getChileTimestampISO(dateStr, 23, 59, 59, 999)),
-          loadPlannedRoutesForDate(dateStr)
-        ]);
-        if (rows.length > 0) addPointsToFleet(rows, false);
-        else renderSidebar();
-        fitAllFleet();
-      } catch (err) { mostrarToastAlerta('Error al consultar Supabase', err.message, 'error'); }
-    }
-
-    function subscribeRealtime() {
-      realtimeConnectionState = 'connecting'; refreshRealtimePill();
-      db.channel('gps_logs_fleet_channel')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: TABLE_NAME }, (p) => { if (isLiveMode && p.new) addPointsToFleet([p.new], true); })
-        .subscribe((st) => { realtimeConnectionState = st === 'SUBSCRIBED' ? 'online' : 'error'; refreshRealtimePill(); });
-    }
-
-    document.getElementById('btnExportCsv').addEventListener('click', () => {
-      const pts = selectedDeviceId && vehiclesMap.has(selectedDeviceId) ? vehiclesMap.get(selectedDeviceId).points : Array.from(vehiclesMap.values()).flatMap((v) => v.points);
-      if (pts.length === 0) return;
-      const lines = [['Vehículo','Fecha','Hora','Velocidad','Batería','Lat','Lng','Link'].join(';')];
-      for (const p of pts) lines.push([p.device_id, formatDate(p.created_at), formatTime(p.created_at), Math.round(p.speed), p.battery ?? '', p.lat, p.lng, `https://maps.google.com/?q=${p.lat},${p.lng}`].map(csvEscape).join(';'));
-      downloadBlob(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `reporte_gps_${activeDateStr}.csv`);
-    });
-
-    const datePickerEl = document.getElementById('datePicker');
-    datePickerEl.addEventListener('change', (e) => loadLogsForDate(e.target.value || getTodayChileDateStr()));
-    document.getElementById('btnSidebarViewAll').addEventListener('click', () => selectVehicle(null, false));
-    document.getElementById('btnMapViewAll').addEventListener('click', () => selectVehicle(null, false));
-    document.getElementById('btnMapCenterSelected').addEventListener('click', () => {
-      if (selectedDeviceId && vehiclesMap.has(selectedDeviceId) && vehiclesMap.get(selectedDeviceId).points.length > 0) {
-        const l = vehiclesMap.get(selectedDeviceId).points[vehiclesMap.get(selectedDeviceId).points.length - 1];
-        map.flyTo([l.lat, l.lng], 16);
-      } else fitAllFleet();
-    });
-
-    (async function init() {
-      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(actualizarBotonNotif).catch(() => {});
-      actualizarBotonNotif();
-      const todayChile = getTodayChileDateStr();
-      datePickerEl.value = todayChile;
-      await loadLogsForDate(todayChile);
-      subscribeRealtime();
-      subscribeEntregasRealtime();
-    })();
-  </script>
-</body>
-</html>
+          <div class="status-pill connecting" id="r
