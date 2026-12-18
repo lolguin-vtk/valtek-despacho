@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Descarga Masiva de Entregas y Cedibles — Valtek</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #131c31;
+      --border: #23304d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --amber: #d97706;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .back-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .back-link:hover { color: var(--text); }
+
+    h1 { font-size: 24px; font-weight: 800; margin-top: 4px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    input[type="date"], input[type="search"], select {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color-scheme: dark;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--blue);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      align-items: center;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-blue { background: var(--blue); }
+    .btn-green { background: var(--green); }
+    .btn-amber { background: var(--amber); }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td.wrap { white-space: normal; min-width: 180px; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .badge-total { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
+    .badge-parcial { background: rgba(217, 119, 6, 0.22); color: #fbbf24; }
+    .badge-rechazo { background: rgba(220, 38, 38, 0.22); color: #f87171; }
+    .badge-pendiente { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+
+    .empty {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <a href="index.html" class="back-link">← Volver al inicio</a>
+        <h1>Descarga Masiva de Entregas y Cedibles</h1>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="filters">
+        <div class="field">
+          <label for="dateFrom">Desde</label>
+          <input type="date" id="dateFrom" />
+        </div>
+        <div class="field">
+          <label for="dateTo">Hasta</label>
+          <input type="date" id="dateTo" />
+        </div>
+        <div class="field">
+          <label for="truckFilter">Camioneta</label>
+          <select id="truckFilter">
+            <option value="ALL">Todas las camionetas</option>
+            <option value="camioneta-1">Sebastián (camioneta-1)</option>
+            <option value="camioneta-2">Ricardo (camioneta-2)</option>
+            <option value="camioneta-3">Alonso (camioneta-3)</option>
+            <option value="camioneta-4">camioneta-4</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="searchInput">Buscar (Doc / RUT / Cliente)</label>
+          <input type="search" id="searchInput" placeholder="Filtrar resultados..." />
+        </div>
+        <button class="btn btn-blue" id="btnSearch">Buscar</button>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-green" id="btnCsv" disabled>Descargar Excel (CSV)</button>
+        <button class="btn btn-amber" id="btnZip" disabled>Descargar ZIP (CEDIBLE_XXXXXX.JPG)</button>
+        <span class="status" id="statusText">Selecciona un rango de fechas y pulsa Buscar.</span>
+      </div>
+    </div>
+
+    <div class="card table-wrap">
+      <div id="results" class="empty">Sin datos cargados.</div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://zvbxqorqawyojtxfkdcx.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_mfpTOqT1U9d3t4SVIx9_Eg_ppWivqoR';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const dateFrom = document.getElementById('dateFrom');
+    const dateTo = document.getElementById('dateTo');
+    const truckFilter = document.getElementById('truckFilter');
+    const searchInput = document.getElementById('searchInput');
+    const btnSearch = document.getElementById('btnSearch');
+    const btnCsv = document.getElementById('btnCsv');
+    const btnZip = document.getElementById('btnZip');
+    const statusText = document.getElementById('statusText');
+    const results = document.getElementById('results');
+
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago',
+      year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+
+    dateFrom.value = today;
+    dateTo.value = today;
+
+    let currentRows = [];
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function parseFotosUrls(raw) {
+      if (Array.isArray(raw)) return raw.filter(Boolean);
+      if (typeof raw === 'string' && raw.trim()) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed.filter(Boolean);
+        } catch (_) {
+          return [raw.trim()];
+        }
+      }
+      return [];
+    }
+
+    function normalizeEstado(raw) {
+      const v = String(raw || 'Pendiente').trim().toLowerCase();
+      if (v === 'total' || v.includes('total') || v.includes('entregado')) {
+        return { label: 'Total', cls: 'badge-total' };
+      }
+      if (v === 'parcial' || v.includes('parcial') || v.includes('observ')) {
+        return { label: 'Parcial', cls: 'badge-parcial' };
+      }
+      if (v.includes('rechaz')) {
+        return { label: 'Rechazo', cls: 'badge-rechazo' };
+      }
+      return { label: 'Pendiente', cls: 'badge-pendiente' };
+    }
+
+    function getCedibleFileName(documentoStr, index, usedNames) {
+      const docs = String(documentoStr || 'SIN_DOC')
+        .split(/[,;/|\n]+|\s+y\s+|\s+/i)
+        .map((d) => d.trim().replace(/[^a-zA-Z0-9-]/g, ''))
+        .filter((d) => d.length >= 2);
+      const docNum = docs[index] || docs[docs.length - 1] || 'SIN_DOC';
+      const baseName = `CEDIBLE_${docNum}`;
+      let finalName = `${baseName}.JPG`;
+      let counter = 2;
+      while (usedNames.has(finalName)) {
+        finalName = `${baseName}_${counter}.JPG`;
+        counter++;
+      }
+      usedNames.add(finalName);
+      return finalName;
+    }
+
+    function ensureTruckOptions(rows) {
+      const currentVal = truckFilter.value;
+      const existing = new Set(Array.from(truckFilter.options).map((o) => o.value));
+      for (const r of rows) {
+        if (r.device_id && !existing.has(r.device_id)) {
+          const opt = document.createElement('option');
+          opt.value = r.device_id;
+          opt.textContent = r.device_id;
+          truckFilter.appendChild(opt);
+          existing.add(r.device_id);
+        }
+      }
+      truckFilter.value = currentVal;
+    }
+
+    function getFilteredRows() {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) return currentRows;
+      return currentRows.filter((r) => {
+        const hay = `${r.nombre_cliente || ''} ${r.documento || ''} ${r.rut || ''} ${r.device_id || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function buildCsv(rows) {
+      const headers = ['Fecha', 'Camioneta', 'Orden', 'Cliente', 'RUT', 'Documento', 'Direccion', 'Estado', 'Observacion', 'Hora_Entrega', 'Fotos_URLs'];
+      const lines = [headers.join(';')];
+
+      for (const r of rows) {
+        const fotos = parseFotosUrls(r.fotos_urls).join(' | ');
+        const hora = r.entregado_at
+          ? new Date(r.entregado_at).toLocaleString('es-CL', { timeZone: 'America/Santiago' })
+          : '';
+        const est = normalizeEstado(r.estado).label;
+        const vals = [
+          r.fecha, r.device_id, r.orden, r.nombre_cliente, r.rut,
+          r.documento, r.direccion, est, r.nota, hora, fotos
+        ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`);
+        lines.push(vals.join(';'));
+      }
+      return '\uFEFF' + lines.join('\r\n');
+    }
+
+    function renderTable() {
+      const rows = getFilteredRows();
+      const totalFotos = rows.reduce((acc, r) => acc + parseFotosUrls(r.fotos_urls).length, 0);
+      statusText.textContent = `${rows.length} registros • ${totalFotos} fotos`;
+
+      btnCsv.disabled = rows.length === 0;
+      btnZip.disabled = rows.length === 0;
+
+      if (!rows.length) {
+        results.innerHTML = '<div class="empty">No hay registros que coincidan con este filtro.</div>';
+        return;
+      }
+
+      results.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Camioneta</th>
+              <th>Cliente</th>
+              <th>Documento</th>
+              <th>Estado</th>
+              <th>Observación</th>
+              <th>Fotos</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => {
+              const fotos = parseFotosUrls(r.fotos_urls).length;
+              const est = normalizeEstado(r.estado);
+              return `
+                <tr>
+                  <td>${esc(r.fecha)}</td>
+                  <td>${esc(r.device_id)}</td>
+                  <td class="wrap">${esc(r.nombre_cliente)}</td>
+                  <td>${esc(r.documento || '—')}</td>
+                  <td><span class="badge ${est.cls}">${esc(est.label)}</span></td>
+                  <td class="wrap">${esc(r.nota || '—')}</td>
+                  <td>${fotos}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function search() {
+      const from = dateFrom.value;
+      const to = dateTo.value;
+      const truck = truckFilter.value;
+
+      if (!from || !to) return;
+      statusText.textContent = 'Buscando entregas...';
+      btnCsv.disabled = true;
+      btnZip.disabled = true;
+      results.innerHTML = '<div class="empty">Cargando...</div>';
+
+      try {
+        const pageSize = 1000;
+        let offset = 0;
+        const all = [];
+
+        while (true) {
+          let query = db
+            .from('rutas_entregas')
+            .select('*')
+            .gte('fecha', from)
+            .lte('fecha', to)
+            .order('fecha', { ascending: true })
+            .order('device_id', { ascending: true })
+            .order('orden', { ascending: true })
+            .range(offset, offset + pageSize - 1);
+
+          if (truck !== 'ALL') query = query.eq('device_id', truck);
+
+          const { data, error } = await query;
+          if (error) throw error;
+          if (!data || data.length === 0) break;
+          all.push(...data);
+          if (data.length < pageSize) break;
+          offset += pageSize;
+        }
+
+        currentRows = all;
+        ensureTruckOptions(currentRows);
+        renderTable();
+      } catch (err) {
+        results.innerHTML = `<div class="empty">Error: ${esc(err.message)}</div>`;
+        statusText.textContent = 'Error al consultar.';
+      }
+    }
+
+    function downloadCsv() {
+      const rows = getFilteredRows();
+      if (!rows.length) return;
+      const csv = buildCsv(rows);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `entregas_${dateFrom.value}_a_${dateTo.value}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    async function downloadZip() {
+      const rows = getFilteredRows();
+      if (!rows.length) return;
+
+      btnZip.disabled = true;
+      btnCsv.disabled = true;
+
+      try {
+        const zip = new JSZip();
+        zip.file(`entregas_${dateFrom.value}_a_${dateTo.value}.csv`, buildCsv(rows));
+
+        const folder = zip.folder('cedibles');
+        const usedNames = new Set();
+        const tasks = [];
+
+        for (const r of rows) {
+          const urls = parseFotosUrls(r.fotos_urls);
+          urls.forEach((url, idx) => {
+            tasks.push({
+              url,
+              fname: getCedibleFileName(r.documento, idx, usedNames)
+            });
+          });
+        }
+
+        let descargadas = 0;
+        const batchSize = 4;
+
+        for (let i = 0; i < tasks.length; i += batchSize) {
+          const batch = tasks.slice(i, i + batchSize);
+          statusText.textContent = `Empaquetando foto ${Math.min(i + batchSize, tasks.length)} de ${tasks.length}...`;
+          await Promise.all(batch.map(async (item) => {
+            try {
+              const res = await fetch(item.url);
+              if (!res.ok) return;
+              const blob = await res.blob();
+              folder.file(item.fname, blob);
+              descargadas++;
+            } catch (e) {
+              console.warn('No se pudo bajar', item.url, e);
+            }
+          }));
+        }
+
+        statusText.textContent = 'Generando archivo ZIP...';
+        const content = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+        const url = URL.createObjectURL(content);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `respaldo_cedibles_${dateFrom.value}_a_${dateTo.value}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+        statusText.textContent = `ZIP listo (${descargadas} de ${tasks.length} fotos incluidas).`;
+      } finally {
+        btnZip.disabled = false;
+        btnCsv.disabled = false;
+      }
+    }
+
+    btnSearch.addEventListener('click', search);
+    btnCsv.addEventListener('click', downloadCsv);
+    btnZip.addEventListener('click', downloadZip);
+    searchInput.addEventListener('input', renderTable);
+    truckFilter.addEventListener('change', search);
+
+    search();
+  </script>
+</body>
+</html>

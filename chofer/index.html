@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#090d16" />
+  <title>Ruta de Entregas — Chofer</title>
+
+  <style>
+    :root {
+      --bg-app: #090d16;
+      --bg-surface: #121a2a;
+      --bg-surface-2: #182338;
+      --bg-locked: #0e1422;
+      --border: #273652;
+      --text-primary: #ffffff;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --blue: #2563eb;
+      --blue-bright: #3b82f6;
+      --green: #16a34a;
+      --green-bright: #22c55e;
+      --amber: #d97706;
+      --amber-bright: #f59e0b;
+      --red: #dc2626;
+      --red-bright: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100%;
+      width: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.4;
+      overscroll-behavior-y: contain;
+    }
+
+    .app-shell {
+      max-width: 540px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 14px 32px;
+      gap: 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= PANTALLA DE SELECCIÓN DE CHOFER ================= */
+    .onboarding-screen {
+      margin-top: 40px;
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .onboarding-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .onboarding-subtitle {
+      font-size: 14.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .driver-buttons-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    .btn-driver-pick {
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.15s ease;
+    }
+    .btn-driver-pick:active {
+      transform: scale(0.98);
+      border-color: var(--blue-bright);
+    }
+    .btn-driver-pick span.truck-tag {
+      font-size: 13px;
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    /* ================= CABECERA ================= */
+    .top-header {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .header-row-1 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .date-text {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: capitalize;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .driver-badge-locked {
+      background: var(--bg-surface-2);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn-icon-refresh {
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .btn-icon-refresh:active {
+      transform: scale(0.95);
+    }
+
+    .progress-summary {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .progress-breakdown {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #090d16;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.06);
+      margin-top: 2px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #16a34a, #22c55e);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* ================= TOAST / ALERTAS ================= */
+    .toast-banner {
+      padding: 13px 15px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      display: none;
+      line-height: 1.35;
+    }
+    .toast-banner.success {
+      display: block;
+      background: rgba(22, 163, 74, 0.18);
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      color: #86efac;
+    }
+    .toast-banner.error {
+      display: block;
+      background: rgba(220, 38, 38, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    /* ================= LISTA DE PARADAS ================= */
+    .stops-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .stop-card {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    .stop-card:active {
+      transform: scale(0.985);
+      background: var(--bg-surface-2);
+    }
+
+    .stop-card.is-finalized {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(22, 163, 74, 0.08);
+    }
+    .stop-card.is-parcial {
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+    .stop-card.is-rechazo {
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .stop-number {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      font-weight: 800;
+      color: #38bdf8;
+      flex-shrink: 0;
+    }
+
+    .stop-card.is-finalized .stop-number {
+      background: rgba(22, 163, 74, 0.25);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #4ade80;
+    }
+
+    .stop-card-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .stop-client {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .stop-doc-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .stop-doc {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Badges de Estado */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .badge-pendiente {
+      background: rgba(100, 116, 139, 0.25);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .badge-total {
+      background: rgba(22, 163, 74, 0.22);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+    }
+    .badge-parcial {
+      background: rgba(217, 119, 6, 0.24);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+    .badge-rechazo {
+      background: rgba(220, 38, 38, 0.24);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
+    .empty-state {
+      background: var(--bg-surface);
+      border: 1.5px dashed var(--border);
+      border-radius: 16px;
+      padding: 30px 18px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    /* ================= VISTA DETALLE DE PARADA ================= */
+    .detail-view {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .detail-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-back {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 16px;
+      font-weight: 700;
+      padding: 12px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-back:active {
+      background: var(--bg-surface-2);
+    }
+
+    .detail-stop-pill {
+      font-size: 15px;
+      font-weight: 800;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 8px 14px;
+      border-radius: 999px;
+    }
+
+    .finalized-banner {
+      background: rgba(22, 163, 74, 0.18);
+      border: 1.5px solid rgba(34, 197, 94, 0.55);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: #86efac;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .locked-card {
+      background: var(--bg-locked);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .locked-header {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .info-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .info-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .info-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .info-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* Botones grandes de acción */
+    .btn-thumb {
+      width: 100%;
+      min-height: 60px;
+      border-radius: 16px;
+      border: none;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 16px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn-thumb:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+    .btn-thumb:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-maps {
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+    }
+
+    .waze-alt-link {
+      text-align: center;
+      margin-top: -6px;
+    }
+    .waze-alt-link a {
+      color: #7dd3fc;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
+    .btn-photo {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Miniaturas de fotos + chip de documento asignado */
+    .photos-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .photo-thumb-card {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .photo-thumb-wrap {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1.5px solid var(--border);
+      background: var(--bg-surface);
+    }
+
+    .photo-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .btn-remove-photo {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      background: rgba(220, 38, 38, 0.95);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    }
+
+    .photo-doc-chip {
+      width: 100%;
+      background: var(--bg-surface-2);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+      border-radius: 8px;
+      padding: 4px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .photo-doc-chip.static {
+      border-color: var(--border);
+      color: var(--text-muted);
+      cursor: default;
+    }
+
+    /* Selector de Estado */
+    .section-block-label {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .status-buttons-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .btn-status-choice {
+      width: 100%;
+      min-height: 56px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 17px;
+      font-weight: 800;
+      padding: 10px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s ease;
+    }
+    .btn-status-choice:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    .btn-status-choice .check-circle {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .btn-status-choice.selected-total {
+      background: rgba(22, 163, 74, 0.22);
+      border-color: var(--green-bright);
+      color: #86efac;
+    }
+    .btn-status-choice.selected-total .check-circle {
+      background: var(--green-bright);
+      border-color: var(--green-bright);
+      color: #052e16;
+    }
+
+    .btn-status-choice.selected-parcial {
+      background: rgba(217, 119, 6, 0.22);
+      border-color: var(--amber-bright);
+      color: #fde68a;
+    }
+    .btn-status-choice.selected-parcial .check-circle {
+      background: var(--amber-bright);
+      border-color: var(--amber-bright);
+      color: #451a03;
+    }
+
+    .btn-status-choice.selected-rechazo {
+      background: rgba(220, 38, 38, 0.22);
+      border-color: var(--red-bright);
+      color: #fecaca;
+    }
+    .btn-status-choice.selected-rechazo .check-circle {
+      background: var(--red-bright);
+      border-color: var(--red-bright);
+      color: #450a0a;
+    }
+
+    /* Chips de motivo rápido */
+    .quick-reasons-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .reason-chip {
+      background: var(--bg-surface-2);
+      border: 1.5px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 8px 13px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .reason-chip:active {
+      transform: scale(0.97);
+    }
+    .reason-chip.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+    }
+
+    /* Textarea de observaciones */
+    .note-textarea {
+      width: 100%;
+      min-height: 92px;
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 16px;
+      line-height: 1.4;
+      resize: vertical;
+      outline: none;
+    }
+    .note-textarea:focus {
+      border-color: #38bdf8;
+    }
+    .note-textarea:disabled {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
+    .note-textarea::placeholder {
+      color: #64748b;
+    }
+
+    .btn-confirm {
+      min-height: 64px;
+      background: linear-gradient(135deg, #15803d, #22c55e);
+      color: #ffffff;
+      font-size: 18px;
+      box-shadow: 0 8px 24px rgba(22, 163, 74, 0.35);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SELECCIÓN DE CHOFER -->
+    <section class="onboarding-screen hidden" id="onboardingScreen">
+      <div class="onboarding-title">Selecciona tu nombre</div>
+      <p class="onboarding-subtitle">
+        Una vez que elijas tu ruta, quedará <strong>bloqueada por el día de hoy</strong> en este teléfono. Mañana volverá a pedir seleccionar nombre.
+      </p>
+      <div class="driver-buttons-list" id="driverButtonsList"></div>
+    </section>
+
+    <!-- APLICACIÓN PRINCIPAL -->
+    <div id="appMain" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+      <!-- CABECERA GLOBAL -->
+      <header class="top-header" id="mainHeader">
+        <div class="header-row-1">
+          <div class="date-text" id="todayDateText">Cargando fecha...</div>
+
+          <div class="header-controls">
+            <div class="driver-badge-locked" id="driverBadgeLocked" title="Ruta bloqueada por hoy">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              <span id="driverBadgeName">—</span>
+            </div>
+
+            <button class="btn-icon-refresh" id="btnRefresh" type="button" title="Actualizar lista">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <polyline points="23 4 23 10 17 10"/>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="progress-summary" id="progressSummary">0 de 0 visitadas</div>
+        <div class="progress-breakdown" id="progressBreakdown">0 Total · 0 Parcial · 0 Rechazos</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </header>
+
+      <!-- MENSAJES / ALERTAS -->
+      <div class="toast-banner" id="toastBanner"></div>
+
+      <!-- VISTA 1: LISTA ORDENADA DE PARADAS -->
+      <main class="stops-container" id="listView">
+        <div class="empty-state">Cargando paradas del día...</div>
+      </main>
+
+      <!-- VISTA 2: DETALLE DE PARADA -->
+      <section class="detail-view hidden" id="detailView">
+        <div class="detail-topbar">
+          <button class="btn-back" id="btnBackToList" type="button">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            Volver
+          </button>
+          <div class="detail-stop-pill" id="detailStopNumber">Parada #1</div>
+        </div>
+
+        <div class="finalized-banner hidden" id="finalizedBanner">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          Entrega Total confirmada — solo lectura.
+        </div>
+
+        <!-- Datos bloqueados del cliente -->
+        <div class="locked-card">
+          <div class="locked-header">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            Datos del cliente (solo lectura)
+          </div>
+
+          <div class="info-field">
+            <span class="info-label">Nombre</span>
+            <span class="info-val" id="detailName">—</span>
+          </div>
+
+          <div class="info-grid-2">
+            <div class="info-field">
+              <span class="info-label">RUT</span>
+              <span class="info-val" id="detailRut" style="font-size:16px;">—</span>
+            </div>
+            <div class="info-field">
+              <span class="info-label">Documento (Guía/Factura)</span>
+              <span class="info-val" id="detailDoc" style="font-size:16px;">—</span>
+            </div>
+          </div>
+
+          <div class="info-field">
+            <span class="info-label">Dirección</span>
+            <span class="info-val" id="detailAddress" style="font-size:16.5px; color:#7dd3fc;">—</span>
+          </div>
+        </div>
+
+        <!-- BOTÓN 1: Waze / Google Maps -->
+        <button class="btn-thumb btn-maps" id="btnOpenMaps" type="button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+          </svg>
+          Abrir en Waze / Google Maps
+        </button>
+        <div class="waze-alt-link">
+          <a href="#" id="linkDirectWaze" target="_blank" rel="noopener">Abrir directo en Waze</a>
+        </div>
+
+        <!-- BOTÓN 2: Tomar foto del cedible -->
+        <div class="photos-section">
+          <input
+            type="file"
+            id="photoInput"
+            accept="image/*"
+            capture="environment"
+            multiple
+            class="hidden"
+          />
+          <button class="btn-thumb btn-photo" id="btnTakePhoto" type="button">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+            Tomar foto del cedible
+          </button>
+
+          <div class="photo-grid hidden" id="photoGrid"></div>
+        </div>
+
+        <!-- ESTADO DE ENTREGA (Total / Parcial / Rechazo) -->
+        <div>
+          <div class="section-block-label">Resultado de la entrega</div>
+          <div class="status-buttons-grid" id="statusChoices">
+            <button type="button" class="btn-status-choice selected-total" data-status="Total">
+              <span>Entrega Total</span>
+              <span class="check-circle">✓</span>
+            </button>
+            <button type="button" class="btn-status-choice" data-status="Parcial">
+              <span>Entrega Parcial</span>
+              <span class="check-circle"></span>
+            </button>
+            <button type="button" class="btn-status-choice" data-status="Rechazo">
+              <span>Rechazo</span>
+              <span class="check-circle"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- OBSERVACIONES + CHIPS RÁPIDOS -->
+        <div>
+          <div class="section-block-label" id="noteLabel">Observaciones (opcional)</div>
+          <div class="quick-reasons-wrap hidden" id="quickReasonsWrap"></div>
+          <textarea
+            id="noteInput"
+            class="note-textarea"
+            placeholder="Escribe aquí alguna novedad, bultos faltantes o motivo de rechazo..."
+          ></textarea>
+        </div>
+
+        <!-- BOTÓN 3: Confirmar entrega -->
+        <button class="btn-thumb btn-confirm" id="btnConfirmDelivery" type="button">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          Confirmar entrega
+        </button>
+      </section>
+    </div>
+  </div>
+
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURACIÓN DE SUPABASE Y CHOFERES (CAMIONETAS)
+    // =========================================================================
+    const SUPABASE_URL = 'https://zvbxqorqawyojtxfkdcx.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_mfpTOqT1U9d3t4SVIx9_Eg_ppWivqoR';
+    const TABLE_ROUTES = 'rutas_entregas';
+    const STORAGE_BUCKET = 'cedibles-fotos';
+    const STORAGE_KEY_TRUCK = 'valtek_chofer_camioneta_bloqueada';
+    const GEOFENCE_WARN_METERS = 300;
+
+    const CHOFERES = [
+      { id: 'camioneta-1', nombre: 'Sebastián' },
+      { id: 'camioneta-2', nombre: 'Ricardo' },
+      { id: 'camioneta-3', nombre: 'Alonso' }
+    ];
+
+    const QUICK_REASONS = {
+      Parcial: [
+        'Faltante de mercadería',
+        'Producto dañado',
+        'Recepción parcial del cliente',
+        'Diferencia en documento'
+      ],
+      Rechazo: [
+        'Local cerrado',
+        'Fuera de horario',
+        'Pedido anulado / duplicado',
+        'Cliente rechaza pedido'
+      ]
+    };
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // =========================================================================
+    // 2. UTILIDADES DE FECHA Y CHOFER BLOQUEADO
+    // =========================================================================
+    function getTodayChileISO() {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Santiago',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+    }
+
+    function getFormattedTodayLabel() {
+      return new Intl.DateTimeFormat('es-CL', {
+        timeZone: 'America/Santiago',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      }).format(new Date());
+    }
+
+    function getDriverDisplayName(truckId) {
+      const found = CHOFERES.find((c) => c.id === truckId);
+      return found ? `${found.nombre} (${found.id})` : truckId;
+    }
+
+    function resolveLockedTruck() {
+      const today = getTodayChileISO();
+      const savedRaw = localStorage.getItem(STORAGE_KEY_TRUCK);
+
+      if (savedRaw) {
+        try {
+          const saved = JSON.parse(savedRaw);
+          if (saved && saved.fecha === today && saved.camioneta) {
+            return saved.camioneta;
+          }
+        } catch (_) {}
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const param = params.get('camioneta') || params.get('camion');
+      if (param && param.trim()) {
+        const clean = param.trim();
+        localStorage.setItem(STORAGE_KEY_TRUCK, JSON.stringify({ fecha: today, camioneta: clean }));
+        return clean;
+      }
+
+      return null;
+    }
+
+    let currentTruck = resolveLockedTruck();
+    let stopsList = [];
+    let activeStop = null;
+    let activeStopDocs = [];
+    let activeStopLocked = false;
+    let selectedStatus = 'Total';
+    let draftPhotos = [];
+
+    // =========================================================================
+    // 3. ELEMENTOS DEL DOM
+    // =========================================================================
+    const onboardingScreen = document.getElementById('onboardingScreen');
+    const driverButtonsList = document.getElementById('driverButtonsList');
+    const appMain = document.getElementById('appMain');
+
+    const todayDateText = document.getElementById('todayDateText');
+    const driverBadgeName = document.getElementById('driverBadgeName');
+    const btnRefresh = document.getElementById('btnRefresh');
+    const progressSummary = document.getElementById('progressSummary');
+    const progressBreakdown = document.getElementById('progressBreakdown');
+    const progressFill = document.getElementById('progressFill');
+    const toastBanner = document.getElementById('toastBanner');
+    const listView = document.getElementById('listView');
+    const detailView = document.getElementById('detailView');
+
+    const btnBackToList = document.getElementById('btnBackToList');
+    const detailStopNumber = document.getElementById('detailStopNumber');
+    const finalizedBanner = document.getElementById('finalizedBanner');
+    const detailName = document.getElementById('detailName');
+    const detailRut = document.getElementById('detailRut');
+    const detailDoc = document.getElementById('detailDoc');
+    const detailAddress = document.getElementById('detailAddress');
+    const btnOpenMaps = document.getElementById('btnOpenMaps');
+    const linkDirectWaze = document.getElementById('linkDirectWaze');
+    const photoInput = document.getElementById('photoInput');
+    const btnTakePhoto = document.getElementById('btnTakePhoto');
+    const photoGrid = document.getElementById('photoGrid');
+    const statusChoices = document.getElementById('statusChoices');
+    const noteLabel = document.getElementById('noteLabel');
+    const quickReasonsWrap = document.getElementById('quickReasonsWrap');
+    const noteInput = document.getElementById('noteInput');
+    const btnConfirmDelivery = document.getElementById('btnConfirmDelivery');
+
+    // =========================================================================
+    // 4. ONBOARDING (SELECCIÓN ÚNICA BLOQUEADA)
+    // =========================================================================
+    function renderOnboarding() {
+      onboardingScreen.classList.remove('hidden');
+      appMain.classList.add('hidden');
+      driverButtonsList.innerHTML = '';
+
+      CHOFERES.forEach((chofer) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-driver-pick';
+        btn.innerHTML = `
+          <span>${escapeHtml(chofer.nombre)}</span>
+          <span class="truck-tag">${escapeHtml(chofer.id)}</span>
+        `;
+        btn.addEventListener('click', () => {
+          const ok = confirm(
+            `¿Confirmas que eres ${chofer.nombre} (${chofer.id})?\n\nEsta ruta quedará fija por el día de hoy en este teléfono.`
+          );
+          if (!ok) return;
+          currentTruck = chofer.id;
+          localStorage.setItem(
+            STORAGE_KEY_TRUCK,
+            JSON.stringify({ fecha: getTodayChileISO(), camioneta: currentTruck })
+          );
+          startMainApp();
+        });
+        driverButtonsList.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 5. UTILIDADES
+    // =========================================================================
+    function showToast(msg, type = 'success', autoHideMs = 4500) {
+      toastBanner.textContent = msg;
+      toastBanner.className = `toast-banner ${type}`;
+      if (autoHideMs > 0) {
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toastBanner.className = 'toast-banner';
+          toastBanner.textContent = '';
+        }, autoHideMs);
+      }
+    }
+
+    function hideToast() {
+      toastBanner.className = 'toast-banner';
+      toastBanner.textContent = '';
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getField(row, keys, fallback = 'Sin dato') {
+      for (const k of keys) {
+        if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+          return String(row[k]).trim();
+        }
+      }
+      return fallback;
+    }
+
+    function normalizeEstado(raw) {
+      const val = String(raw ?? 'Pendiente').trim().toLowerCase();
+      if (val === 'total' || val === 'entrega total' || val.includes('entregado')) return 'Total';
+      if (val === 'parcial' || val === 'entrega parcial' || val.includes('observ')) return 'Parcial';
+      if (val.includes('rechaz')) return 'Rechazo';
+      return 'Pendiente';
+    }
+
+    function getBadgeClass(estado) {
+      const norm = normalizeEstado(estado);
+      if (norm === 'Total') return 'badge-total';
+      if (norm === 'Parcial') return 'badge-parcial';
+      if (norm === 'Rechazo') return 'badge-rechazo';
+      return 'badge-pendiente';
+    }
+
+    function extractDocNumbers(documentoStr) {
+      const raw = String(documentoStr || '').trim();
+      if (!raw || raw === 'Sin documento') return ['SIN_DOC'];
+      const parts = raw
+        .split(/[,;/|\n]+|\s+y\s+|\s+/i)
+        .map((s) => s.trim().replace(/[^a-zA-Z0-9-]/g, ''))
+        .filter((s) => s.length >= 2);
+      return parts.length > 0 ? parts : ['SIN_DOC'];
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getQuickPosition(timeoutMs = 2500) {
+      return new Promise((resolve) => {
+        if (!('geolocation' in navigator)) {
+          resolve(null);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve(null),
+          { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 20000 }
+        );
+      });
+    }
+
+    function compressImageIfPossible(file) {
+      return new Promise((resolve) => {
+        if (!file.type.startsWith('image/')) {
+          resolve(file);
+          return;
+        }
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          const MAX_DIM = 1500;
+          let { width, height } = img;
+
+          if (width <= MAX_DIM && height <= MAX_DIM && file.size < 450 * 1024) {
+            resolve(file);
+            return;
+          }
+
+          if (width > height && width > MAX_DIM) {
+            height = Math.round((height * MAX_DIM) / width);
+            width = MAX_DIM;
+          } else if (height >= width && height > MAX_DIM) {
+            width = Math.round((width * MAX_DIM) / height);
+            height = MAX_DIM;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                resolve(file);
+                return;
+              }
+              resolve(new File([blob], `cedible_${Date.now()}.jpg`, { type: 'image/jpeg' }));
+            },
+            'image/jpeg',
+            0.8
+          );
+        };
+
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+        };
+
+        img.src = objectUrl;
+      });
+    }
+
+    // =========================================================================
+    // 6. CARGA DE PARADAS DEL DÍA DESDE SUPABASE
+    // =========================================================================
+    async function loadStops() {
+      const today = getTodayChileISO();
+      listView.innerHTML = `<div class="empty-state">Cargando paradas de ${escapeHtml(getDriverDisplayName(currentTruck))}...</div>`;
+
+      const { data, error } = await db
+        .from(TABLE_ROUTES)
+        .select('*')
+        .eq('fecha', today)
+        .eq('device_id', currentTruck)
+        .order('orden', { ascending: true });
+
+      if (error) {
+        console.error('Error consultando rutas_entregas:', error);
+        showToast(`Error al cargar ruta: ${error.message}`, 'error', 0);
+        listView.innerHTML = `<div class="empty-state">No se pudo cargar la ruta. Toca actualizar para reintentar.</div>`;
+        return;
+      }
+
+      stopsList = data || [];
+      renderProgress();
+      renderStopsList();
+    }
+
+    function renderProgress() {
+      const total = stopsList.length;
+      const countTotal = stopsList.filter((s) => normalizeEstado(s.estado) === 'Total').length;
+      const countParcial = stopsList.filter((s) => normalizeEstado(s.estado) === 'Parcial').length;
+      const countRechazo = stopsList.filter((s) => normalizeEstado(s.estado) === 'Rechazo').length;
+      const visited = countTotal + countParcial + countRechazo;
+
+      progressSummary.textContent = `${visited} de ${total} visitadas`;
+      progressBreakdown.textContent = `${countTotal} Total · ${countParcial} Parcial · ${countRechazo} Rechazo${countRechazo === 1 ? '' : 's'}`;
+      const pct = total > 0 ? Math.round((visited / total) * 100) : 0;
+      progressFill.style.width = `${pct}%`;
+    }
+
+    function renderStopsList() {
+      if (stopsList.length === 0) {
+        listView.innerHTML = `
+          <div class="empty-state">
+            No hay paradas asignadas para <strong>${escapeHtml(getDriverDisplayName(currentTruck))}</strong> hoy (${getTodayChileISO()}).
+          </div>
+        `;
+        return;
+      }
+
+      listView.innerHTML = '';
+
+      stopsList.forEach((stop, idx) => {
+        const stopNum = stop.orden ?? idx + 1;
+        const clientName = getField(stop, ['nombre_cliente', 'cliente'], 'Cliente sin nombre');
+        const docText = getField(stop, ['documento', 'num_documento', 'folio'], 'Sin documento');
+        const estadoNorm = normalizeEstado(stop.estado);
+        const isFinalized = estadoNorm === 'Total';
+        const badgeClass = getBadgeClass(estadoNorm);
+
+        let cardExtraClass = '';
+        if (isFinalized) cardExtraClass = ' is-finalized';
+        else if (estadoNorm === 'Parcial') cardExtraClass = ' is-parcial';
+        else if (estadoNorm === 'Rechazo') cardExtraClass = ' is-rechazo';
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `stop-card${cardExtraClass}`;
+        card.innerHTML = `
+          <div class="stop-number">${isFinalized ? '✓' : escapeHtml(stopNum)}</div>
+          <div class="stop-card-body">
+            <div class="stop-client">${escapeHtml(clientName)}</div>
+            <div class="stop-doc-row">
+              <span class="stop-doc">${escapeHtml(docText)}</span>
+              <span class="status-badge ${badgeClass}">${isFinalized ? '🔒 Total' : escapeHtml(estadoNorm)}</span>
+            </div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => openStopDetail(stop, stopNum));
+        listView.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 7. DETALLE DE PARADA (Total / Parcial / Rechazo)
+    // =========================================================================
+    function applyDetailLockState(isLocked) {
+      activeStopLocked = isLocked;
+      finalizedBanner.classList.toggle('hidden', !isLocked);
+
+      btnTakePhoto.disabled = isLocked;
+      noteInput.disabled = isLocked;
+      btnConfirmDelivery.disabled = isLocked;
+      btnConfirmDelivery.classList.toggle('hidden', isLocked);
+
+      const statusBtns = statusChoices.querySelectorAll('.btn-status-choice');
+      statusBtns.forEach((b) => {
+        b.disabled = isLocked;
+      });
+    }
+
+    function openStopDetail(stop, stopNum) {
+      hideToast();
+      activeStop = stop;
+
+      const name = getField(stop, ['nombre_cliente', 'cliente'], 'Sin nombre');
+      const rut = getField(stop, ['rut', 'rut_cliente'], 'Sin RUT');
+      const address = getField(stop, ['direccion', 'direccion_entrega', 'domicilio'], 'Sin dirección');
+      const doc = getField(stop, ['documento', 'num_documento', 'folio'], 'Sin documento');
+
+      activeStopDocs = extractDocNumbers(doc);
+
+      detailStopNumber.textContent = `Parada #${stopNum}`;
+      detailName.textContent = name;
+      detailRut.textContent = rut;
+      detailDoc.textContent = doc;
+      detailAddress.textContent = address;
+
+      linkDirectWaze.href = `https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes`;
+
+      clearDraftObjectUrls();
+      draftPhotos = [];
+      let existingUrls = [];
+      if (Array.isArray(stop.fotos_urls)) {
+        existingUrls = stop.fotos_urls.filter(Boolean);
+      } else if (typeof stop.fotos_urls === 'string' && stop.fotos_urls.trim()) {
+        try {
+          const parsed = JSON.parse(stop.fotos_urls);
+          if (Array.isArray(parsed)) existingUrls = parsed.filter(Boolean);
+        } catch (_) {
+          existingUrls = [stop.fotos_urls.trim()];
+        }
+      }
+
+      for (const url of existingUrls) {
+        draftPhotos.push({ type: 'existing', url });
+      }
+
+      const currentEstado = normalizeEstado(stop.estado);
+      const isFinalized = currentEstado === 'Total';
+
+      applyDetailLockState(isFinalized);
+      renderPhotoThumbnails();
+      noteInput.value = stop.nota ? String(stop.nota) : '';
+      setSelectedStatus(currentEstado === 'Pendiente' ? 'Total' : currentEstado);
+
+      listView.classList.add('hidden');
+      detailView.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function closeStopDetail() {
+      clearDraftObjectUrls();
+      draftPhotos = [];
+      activeStop = null;
+      activeStopDocs = [];
+      activeStopLocked = false;
+      detailView.classList.add('hidden');
+      listView.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function clearDraftObjectUrls() {
+      for (const item of draftPhotos) {
+        if (item.type === 'new' && item.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl);
+        }
+      }
+    }
+
+    btnBackToList.addEventListener('click', closeStopDetail);
+
+    btnOpenMaps.addEventListener('click', () => {
+      if (!activeStop) return;
+      const address = getField(activeStop, ['direccion', 'direccion_entrega', 'domicilio'], '');
+      if (!address) {
+        showToast('Esta parada no tiene dirección registrada.', 'error');
+        return;
+      }
+
+      const encoded = encodeURIComponent(address);
+      const isAndroid = /Android/i.test(navigator.userAgent);
+
+      if (isAndroid) {
+        window.location.href = `geo:0,0?q=${encoded}`;
+      } else {
+        window.open(`https://www.google.com/maps/search/?api=1&query=${encoded}`, '_blank', 'noopener');
+      }
+    });
+
+    btnTakePhoto.addEventListener('click', () => {
+      if (activeStopLocked) return;
+      photoInput.value = '';
+      photoInput.click();
+    });
+
+    photoInput.addEventListener('change', async (e) => {
+      if (activeStopLocked) return;
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      btnTakePhoto.disabled = true;
+      const prevText = btnTakePhoto.innerHTML;
+      btnTakePhoto.textContent = 'Procesando foto(s)...';
+
+      try {
+        for (const rawFile of files) {
+          const processedFile = await compressImageIfPossible(rawFile);
+          const previewUrl = URL.createObjectURL(processedFile);
+          const newIndex = draftPhotos.filter((p) => p.type === 'new').length;
+          const autoDoc = activeStopDocs[newIndex] || activeStopDocs[activeStopDocs.length - 1] || 'SIN_DOC';
+          draftPhotos.push({
+            type: 'new',
+            file: processedFile,
+            previewUrl,
+            assignedDoc: autoDoc
+          });
+        }
+        renderPhotoThumbnails();
+      } finally {
+        btnTakePhoto.disabled = activeStopLocked;
+        btnTakePhoto.innerHTML = prevText;
+      }
+    });
+
+    function renderPhotoThumbnails() {
+      if (draftPhotos.length === 0) {
+        photoGrid.classList.add('hidden');
+        photoGrid.innerHTML = '';
+        return;
+      }
+
+      photoGrid.classList.remove('hidden');
+      photoGrid.innerHTML = '';
+
+      const hasMultiDocs = activeStopDocs.length > 1;
+
+      draftPhotos.forEach((photo, index) => {
+        const src = photo.type === 'existing' ? photo.url : photo.previewUrl;
+        const card = document.createElement('div');
+        card.className = 'photo-thumb-card';
+
+        const docChipHtml = photo.type === 'new'
+          ? (hasMultiDocs && !activeStopLocked
+              ? `<button type="button" class="photo-doc-chip" title="Toca para cambiar documento">📄 ${escapeHtml(photo.assignedDoc)} ▾</button>`
+              : `<div class="photo-doc-chip static">📄 ${escapeHtml(photo.assignedDoc)}</div>`)
+          : `<div class="photo-doc-chip static">Guardada</div>`;
+
+        card.innerHTML = `
+          <div class="photo-thumb-wrap">
+            <img src="${escapeHtml(src)}" alt="Cedible ${index + 1}" />
+            ${activeStopLocked ? '' : '<button type="button" class="btn-remove-photo" aria-label="Eliminar foto">✕</button>'}
+          </div>
+          ${docChipHtml}
+        `;
+
+        if (!activeStopLocked) {
+          card.querySelector('.btn-remove-photo').addEventListener('click', () => {
+            const removed = draftPhotos.splice(index, 1)[0];
+            if (removed && removed.type === 'new' && removed.previewUrl) {
+              URL.revokeObjectURL(removed.previewUrl);
+            }
+            renderPhotoThumbnails();
+          });
+
+          const chipBtn = card.querySelector('button.photo-doc-chip');
+          if (chipBtn) {
+            chipBtn.addEventListener('click', () => {
+              const curIdx = activeStopDocs.indexOf(photo.assignedDoc);
+              const nextIdx = (curIdx + 1) % activeStopDocs.length;
+              photo.assignedDoc = activeStopDocs[nextIdx];
+              renderPhotoThumbnails();
+            });
+          }
+        }
+
+        photoGrid.appendChild(card);
+      });
+    }
+
+    function renderQuickReasons(status) {
+      const reasons = QUICK_REASONS[status];
+      if (!reasons || activeStopLocked) {
+        quickReasonsWrap.classList.add('hidden');
+        quickReasonsWrap.innerHTML = '';
+        return;
+      }
+
+      quickReasonsWrap.classList.remove('hidden');
+      quickReasonsWrap.innerHTML = '';
+
+      const currentText = noteInput.value.trim();
+
+      reasons.forEach((reasonText) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `reason-chip${currentText.includes(reasonText) ? ' active' : ''}`;
+        chip.textContent = reasonText;
+
+        chip.addEventListener('click', () => {
+          const val = noteInput.value.trim();
+          if (!val) {
+            noteInput.value = reasonText;
+          } else if (!val.includes(reasonText)) {
+            noteInput.value = `${val}. ${reasonText}`;
+          }
+          renderQuickReasons(selectedStatus);
+        });
+
+        quickReasonsWrap.appendChild(chip);
+      });
+    }
+
+    function setSelectedStatus(status) {
+      selectedStatus = status;
+      const buttons = statusChoices.querySelectorAll('.btn-status-choice');
+
+      buttons.forEach((btn) => {
+        const val = btn.dataset.status;
+        const circle = btn.querySelector('.check-circle');
+        btn.classList.remove('selected-total', 'selected-parcial', 'selected-rechazo');
+        circle.textContent = '';
+
+        if (val === status) {
+          circle.textContent = '✓';
+          if (val === 'Total') btn.classList.add('selected-total');
+          if (val === 'Parcial') btn.classList.add('selected-parcial');
+          if (val === 'Rechazo') btn.classList.add('selected-rechazo');
+        }
+      });
+
+      if (status === 'Total') {
+        noteLabel.textContent = 'Observaciones (opcional)';
+      } else {
+        noteLabel.textContent = `Motivo de ${status} (obligatorio)`;
+      }
+
+      renderQuickReasons(status);
+    }
+
+    statusChoices.addEventListener('click', (e) => {
+      if (activeStopLocked) return;
+      const btn = e.target.closest('.btn-status-choice');
+      if (!btn || btn.disabled) return;
+      setSelectedStatus(btn.dataset.status);
+    });
+
+    // =========================================================================
+    // 8. CONFIRMAR ENTREGA (VALIDACIONES + GEOFENCE + SUBIDA + SUPABASE)
+    // =========================================================================
+    btnConfirmDelivery.addEventListener('click', async () => {
+      if (!activeStop || activeStopLocked) return;
+
+      hideToast();
+      const noteText = noteInput.value.trim();
+
+      if ((selectedStatus === 'Parcial' || selectedStatus === 'Rechazo') && !noteText) {
+        showToast(`Para marcar "${selectedStatus}" debes elegir o escribir el motivo.`, 'error');
+        noteInput.focus();
+        return;
+      }
+
+      if (selectedStatus === 'Total' && draftPhotos.length === 0) {
+        const okSinFoto = confirm(
+          'No has tomado foto del cedible.\n\n¿Confirmar Entrega Total sin fotografía?'
+        );
+        if (!okSinFoto) return;
+      }
+
+      btnConfirmDelivery.disabled = true;
+      btnBackToList.disabled = true;
+      const originalBtnHtml = btnConfirmDelivery.innerHTML;
+
+      try {
+        if (activeStop.lat != null && activeStop.lng != null) {
+          btnConfirmDelivery.textContent = 'Verificando ubicación...';
+          const pos = await getQuickPosition(2500);
+          if (pos) {
+            const dist = haversineMeters(pos.lat, pos.lng, Number(activeStop.lat), Number(activeStop.lng));
+            if (dist > GEOFENCE_WARN_METERS) {
+              const okDist = confirm(
+                `Estás a ${Math.round(dist)} metros de la dirección registrada del cliente.\n\n¿Confirmar entrega de todas formas?`
+              );
+              if (!okDist) {
+                return;
+              }
+            }
+          }
+        }
+
+        const finalUrls = [];
+        const newPhotos = draftPhotos.filter((p) => p.type === 'new');
+
+        for (const p of draftPhotos) {
+          if (p.type === 'existing') finalUrls.push(p.url);
+        }
+
+        const today = getTodayChileISO();
+        const monthFolder = today.slice(0, 7);
+
+        for (let i = 0; i < newPhotos.length; i++) {
+          btnConfirmDelivery.textContent = `Subiendo foto ${i + 1} de ${newPhotos.length}...`;
+          const photoObj = newPhotos[i];
+          const file = photoObj.file;
+          const docClean = String(photoObj.assignedDoc || 'SIN_DOC').replace(/[^a-zA-Z0-9_-]/g, '');
+          const randSuffix = Math.random().toString(36).slice(2, 6);
+          const filePath = `${monthFolder}/CEDIBLE_${docClean}_${randSuffix}.jpg`;
+
+          const { error: uploadError } = await db.storage
+            .from(STORAGE_BUCKET)
+            .upload(filePath, file, {
+              contentType: file.type || 'image/jpeg',
+              upsert: false
+            });
+
+          if (uploadError) throw new Error(`Error subiendo foto: ${uploadError.message}`);
+
+          const { data: publicData } = db.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+          if (publicData && publicData.publicUrl) finalUrls.push(publicData.publicUrl);
+        }
+
+        btnConfirmDelivery.textContent = 'Guardando entrega...';
+
+        const updatePayload = {
+          estado: selectedStatus,
+          nota: noteText ? noteText : null,
+          fotos_urls: finalUrls,
+          entregado_at: new Date().toISOString()
+        };
+
+        const { error: updateError } = await db
+          .from(TABLE_ROUTES)
+          .update(updatePayload)
+          .eq('id', activeStop.id);
+
+        if (updateError) throw new Error(`Error actualizando entrega: ${updateError.message}`);
+
+        const clientLabel = getField(activeStop, ['nombre_cliente', 'cliente'], 'Entrega');
+        closeStopDetail();
+        await loadStops();
+        showToast(`${clientLabel}: marcado como "${selectedStatus}".`, 'success');
+      } catch (err) {
+        console.error('Error al confirmar entrega:', err);
+        showToast(err.message || 'Ocurrió un error al confirmar la entrega.', 'error', 0);
+      } finally {
+        btnConfirmDelivery.disabled = false;
+        btnBackToList.disabled = false;
+        btnConfirmDelivery.innerHTML = originalBtnHtml;
+      }
+    });
+
+    btnRefresh.addEventListener('click', async () => {
+      hideToast();
+      await loadStops();
+      showToast('Lista de paradas actualizada.', 'success', 2500);
+    });
+
+    // Toque secreto (5 toques en el candado) para resetear chofer en pruebas
+    const driverBadgeLocked = document.getElementById('driverBadgeLocked');
+    let secretTapCount = 0;
+    let secretTapTimer = null;
+
+    if (driverBadgeLocked) {
+      driverBadgeLocked.addEventListener('click', () => {
+        secretTapCount++;
+        clearTimeout(secretTapTimer);
+
+        if (secretTapCount >= 5) {
+          secretTapCount = 0;
+          const ok = confirm(
+            '🔧 Modo pruebas:\n\n¿Deseas resetear la ruta asignada en este teléfono y volver a elegir chofer?'
+          );
+          if (ok) {
+            localStorage.removeItem(STORAGE_KEY_TRUCK);
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('camioneta');
+            cleanUrl.searchParams.delete('camion');
+            window.location.replace(cleanUrl.toString());
+          }
+          return;
+        }
+
+        secretTapTimer = setTimeout(() => {
+          secretTapCount = 0;
+        }, 2000);
+      });
+    }
+
+    // =========================================================================
+    // 9. INICIALIZACIÓN
+    // =========================================================================
+    async function startMainApp() {
+      onboardingScreen.classList.add('hidden');
+      appMain.classList.remove('hidden');
+      todayDateText.textContent = getFormattedTodayLabel();
+      driverBadgeName.textContent = getDriverDisplayName(currentTruck);
+      await loadStops();
+    }
+
+    (async function init() {
+      if (!currentTruck) {
+        renderOnboarding();
+      } else {
+        await startMainApp();
+      }
+    })();
+  </script>
+</body>
+</html>

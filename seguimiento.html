@@ -446,7 +446,7 @@
   <!-- PESTAÑAS MÓVIL -->
   <nav class="mobile-tabs">
     <button type="button" class="mobile-tab-btn active" data-tab="map">🗺️<span>Mapa</span></button>
-    <button type="button" class="mobile-tab-btn" data-tab="fleet">🚚<span>Flota</span></button>
+    <button type="button" class="mobile-tab-btn" data-tab="fleet">🚐<span>Flota</span></button>
     <button type="button" class="mobile-tab-btn" data-tab="stops">⏱️<span>Detenciones</span></button>
   </nav>
 
@@ -481,7 +481,7 @@
         <button type="button" class="modal-close" id="btnCloseCierreMes">&times;</button>
       </div>
       <p class="modal-desc">
-        Primero descarga el respaldo completo del mes (<strong>CSV de entregas</strong>, <strong>CSV de GPS</strong> y <strong>ZIP con fotos renombradas a CEDIBLE_XXXXXX.JPG</strong>). Luego se habilita el borrado.
+        Primero descarga el respaldo completo del mes (<strong>CSV de entregas</strong>, <strong>CSV de GPS</strong> y <strong>ZIP con fotos renombradas a CEDIBLE_XXXXXX.JPG</strong>). Luego se habilita el borrado seguro vía servidor.
       </p>
       <div class="date-input-wrap">
         <label for="cierreMonthInput">Mes:</label>
@@ -503,7 +503,7 @@
 
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <!-- Leaflet Heat (Mapa de calor de zonas recorridas) -->
+  <!-- Leaflet Heat -->
   <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
   <!-- Supabase JS v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -515,8 +515,7 @@
     const SUPABASE_KEY = 'sb_publishable_mfpTOqT1U9d3t4SVIx9_Eg_ppWivqoR';
     const TABLE_NAME = 'gps_logs';
     const ENTREGAS_TABLE = 'rutas_entregas';
-    const STORAGE_BUCKET = 'cedibles-fotos';
-    const ADMIN_PASSWORD = 'LOM2027';
+    const CIERRE_MES_URL = `${SUPABASE_URL}/functions/v1/cierre-mes`;
 
     const SANTIAGO_COORDS = [-33.4489, -70.6693];
     const BODEGA_COORDS = [-33.5492, -70.7082];
@@ -535,6 +534,7 @@
     let realtimeConnectionState = 'connecting';
     let audioCtx = null;
     let lastBackupMonth = null;
+    let adminSessionPass = '';
 
     let useOsrmSnapping = true;
     let showHeatmap = true;
@@ -728,12 +728,12 @@
     }
 
     // =========================================================================
-    // RUTA PLANIFICADA (rutas_entregas)
+    // RUTA PLANIFICADA (rutas_entregas) — Compatible Total / Parcial / Rechazo
     // =========================================================================
     function getStatusPinClass(estado) {
       const e = String(estado || '').toLowerCase();
-      if (e.includes('entregado')) return 'entregado';
-      if (e.includes('obs')) return 'observacion';
+      if (e === 'total' || e.includes('total') || e.includes('entregado')) return 'entregado';
+      if (e === 'parcial' || e.includes('parcial') || e.includes('obs')) return 'observacion';
       if (e.includes('rechaz')) return 'rechazado';
       return 'pendiente';
     }
@@ -781,19 +781,27 @@
             className: '', html: `<div class="route-pin ${getStatusPinClass(s.estado)}">${escapeHtml(s.orden)}</div>`,
             iconSize: [28, 28], iconAnchor: [14, 14]
           });
-          L.marker([Number(s.lat), Number(s.lng)], { icon }).bindPopup(
-            `<strong>${escapeHtml(s.device_id)} · Parada #${escapeHtml(s.orden)}</strong><br/>${escapeHtml(s.nombre_cliente || 'Cliente')}<br/>${escapeHtml(s.estado || 'Pendiente')}`
-          ).addTo(plannedRouteLayerGroup);
+          L.marker([Number(s.lat), Number(s.lng)], { icon }).bindPopup(`
+            <div style="font-size:12px; line-height:1.45; min-width:185px;">
+              <strong style="color:${vehicleColor};">${escapeHtml(s.device_id)} · Parada #${escapeHtml(s.orden)}</strong><br/>
+              <strong>${escapeHtml(s.nombre_cliente || 'Cliente')}</strong><br/>
+              Doc: ${escapeHtml(s.documento || '-')}<br/>
+              Dir: ${escapeHtml(s.direccion || '-')}<br/>
+              Estado: <strong>${escapeHtml(s.estado || 'Pendiente')}</strong>
+              ${s.nota ? `<br/>Obs: ${escapeHtml(s.nota)}` : ''}
+            </div>
+          `).addTo(plannedRouteLayerGroup);
         }
       }
     }
 
     // =========================================================================
-    // CIERRE DE MES (ZIP CON STORE + RENOMBRADO CEDIBLE_XXXXXX.JPG)
+    // CIERRE DE MES PROTEGIDO VÍA EDGE FUNCTION (SIN CLAVE EN FRONTEND)
     // =========================================================================
     const authAdminModal = document.getElementById('authAdminModal');
     const adminPassInput = document.getElementById('adminPassInput');
     const authErrorMsg = document.getElementById('authErrorMsg');
+    const btnSubmitAdminPass = document.getElementById('btnSubmitAdminPass');
     const cierreMesModal = document.getElementById('cierreMesModal');
     const cierreMonthInput = document.getElementById('cierreMonthInput');
     const cierreStatus = document.getElementById('cierreStatus');
@@ -805,31 +813,65 @@
       cierreStatus.textContent = msg;
       cierreStatus.className = 'modal-status show' + (type === 'error' ? ' error' : type === 'ok' ? ' ok' : '');
     }
-    function validarClaveAdmin() {
-      if (adminPassInput.value === ADMIN_PASSWORD) {
+
+    async function validarClaveAdmin() {
+      const pass = adminPassInput.value;
+      if (!pass || btnSubmitAdminPass.disabled) return;
+
+      btnSubmitAdminPass.disabled = true;
+      btnSubmitAdminPass.textContent = 'Verificando...';
+      authErrorMsg.style.display = 'none';
+
+      try {
+        const res = await fetch(CIERRE_MES_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_KEY
+          },
+          body: JSON.stringify({ action: 'verify', password: pass })
+        });
+
+        if (!res.ok) throw new Error('Clave incorrecta');
+
+        adminSessionPass = pass;
         authAdminModal.classList.remove('open');
         cierreMonthInput.value = getTodayChileDateStr().slice(0, 7);
         lastBackupMonth = null;
         btnLimpiarMesSupabase.disabled = true;
         cierreStatus.className = 'modal-status';
         cierreMesModal.classList.add('open');
-      } else {
+      } catch (e) {
         authErrorMsg.style.display = 'block';
         adminPassInput.value = '';
         adminPassInput.focus();
+      } finally {
+        btnSubmitAdminPass.disabled = false;
+        btnSubmitAdminPass.textContent = 'Ingresar';
       }
     }
+
     document.getElementById('btnOpenCierreMes').addEventListener('click', () => {
       adminPassInput.value = '';
+      adminSessionPass = '';
       authErrorMsg.style.display = 'none';
       authAdminModal.classList.add('open');
       setTimeout(() => adminPassInput.focus(), 80);
     });
-    document.getElementById('btnCloseAuthModal').addEventListener('click', () => authAdminModal.classList.remove('open'));
-    document.getElementById('btnSubmitAdminPass').addEventListener('click', validarClaveAdmin);
+    document.getElementById('btnCloseAuthModal').addEventListener('click', () => {
+      adminPassInput.value = '';
+      authAdminModal.classList.remove('open');
+    });
+    btnSubmitAdminPass.addEventListener('click', validarClaveAdmin);
     adminPassInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') validarClaveAdmin(); });
-    document.getElementById('btnCloseCierreMes').addEventListener('click', () => cierreMesModal.classList.remove('open'));
-    cierreMonthInput.addEventListener('change', () => { if (cierreMonthInput.value !== lastBackupMonth) btnLimpiarMesSupabase.disabled = true; });
+
+    document.getElementById('btnCloseCierreMes').addEventListener('click', () => {
+      adminSessionPass = '';
+      cierreMesModal.classList.remove('open');
+    });
+    cierreMonthInput.addEventListener('change', () => {
+      if (cierreMonthInput.value !== lastBackupMonth) btnLimpiarMesSupabase.disabled = true;
+    });
 
     function getMonthRange(ym) {
       const [y, m] = ym.split('-').map(Number);
@@ -838,11 +880,12 @@
       const lastDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
       return { firstDate, lastDate, startISO: getChileTimestampISO(firstDate, 0, 0, 0, 0), endISO: getChileTimestampISO(lastDate, 23, 59, 59, 999) };
     }
+
     function getCedibleFileName(documentoStr, index, usedNames) {
       const docs = String(documentoStr || 'SIN_DOC')
-        .split(/[,;/\s]+/)
-        .map((d) => d.trim().replace(/[^a-zA-Z0-9_-]/g, ''))
-        .filter(Boolean);
+        .split(/[,;/|\n]+|\s+y\s+|\s+/i)
+        .map((d) => d.trim().replace(/[^a-zA-Z0-9-]/g, ''))
+        .filter((d) => d.length >= 2);
       const docNum = docs[index] || docs[docs.length - 1] || 'SIN_DOC';
       const baseName = `CEDIBLE_${docNum}`;
       let finalName = `${baseName}.JPG`;
@@ -854,6 +897,7 @@
       usedNames.add(finalName);
       return finalName;
     }
+
     async function fetchAllEntregasForMonth(firstDate, lastDate) {
       const pageSize = 1000; let from = 0; const all = [];
       while (true) {
@@ -926,16 +970,41 @@
 
     btnLimpiarMesSupabase.addEventListener('click', async () => {
       const ym = cierreMonthInput.value;
-      if (!ym || ym !== lastBackupMonth) return;
+      if (!ym || ym !== lastBackupMonth || !adminSessionPass) return;
       if (!confirm(`¿Eliminar DEFINITIVAMENTE los datos de ${ym} en Supabase?`)) return;
+
       btnLimpiarMesSupabase.disabled = true;
+      btnDescargarRespaldoMes.disabled = true;
+      setCierreStatus(`Eliminando datos de ${ym} en Supabase...`);
+
       try {
-        const { firstDate, lastDate, startISO, endISO } = getMonthRange(ym);
-        await db.from(ENTREGAS_TABLE).delete().gte('fecha', firstDate).lte('fecha', lastDate);
-        if (chkDeleteGpsLogs.checked) await db.from(TABLE_NAME).delete().gte('created_at', startISO).lte('created_at', endISO);
-        setCierreStatus(`✅ Limpieza de ${ym} completada.`, 'ok');
+        const res = await fetch(CIERRE_MES_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_KEY
+          },
+          body: JSON.stringify({
+            action: 'cleanup',
+            password: adminSessionPass,
+            month: ym,
+            deleteGpsLogs: chkDeleteGpsLogs.checked
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al limpiar datos');
+
+        setCierreStatus(
+          `✅ Limpieza de ${ym} completada (${data.deletedPhotos} fotos y ${data.deletedEntregas} entregas eliminadas${data.deletedGpsLogs ? ' + GPS' : ''}).`,
+          'ok'
+        );
         await loadLogsForDate(activeDateStr);
-      } catch (err) { setCierreStatus(`Error: ${err.message}`, 'error'); }
+      } catch (err) {
+        setCierreStatus(`Error: ${err.message}`, 'error');
+      } finally {
+        btnDescargarRespaldoMes.disabled = false;
+      }
     });
 
     // =========================================================================
@@ -982,7 +1051,7 @@
     function createTruckIcon(deviceId, color) {
       return L.divIcon({
         className: 'truck-marker-wrapper',
-        html: `<div class="truck-label" style="border-color:${hexToRgba(color,0.7)};">${escapeHtml(deviceId)}</div><div class="truck-pulse" style="background:${hexToRgba(color,0.32)};"></div><div class="truck-pin" style="background:${color};">🚚</div>`,
+        html: `<div class="truck-label" style="border-color:${hexToRgba(color,0.7)};">${escapeHtml(deviceId)}</div><div class="truck-pulse" style="background:${hexToRgba(color,0.32)};"></div><div class="truck-pin" style="background:${color};">🚐</div>`,
         iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -21]
       });
     }
@@ -1243,9 +1312,15 @@
           else if (payload.eventType === 'UPDATE' && payload.new) {
             const idx = plannedStops.findIndex((s) => s.id === payload.new.id);
             if (idx !== -1) { plannedStops[idx] = { ...plannedStops[idx], ...payload.new }; renderPlannedRoutesOnMap(); }
-            if (payload.new.estado !== 'Pendiente') {
+            if (payload.new.estado && payload.new.estado !== 'Pendiente') {
+              const estLower = String(payload.new.estado).toLowerCase();
+              const tipo = estLower.includes('rechaz') ? 'error' : (estLower.includes('parcial') || estLower.includes('obs')) ? 'obs' : 'ok';
+              const detalle = `${payload.new.nombre_cliente || 'Cliente'} (Doc: ${payload.new.documento || '-'})` + (payload.new.nota ? ` · ${payload.new.nota}` : '');
               reproducirSonidoAlerta();
-              mostrarToastAlerta(`${payload.new.device_id || 'Camión'} — ${payload.new.estado}`, payload.new.nombre_cliente || 'Cliente', 'ok');
+              mostrarToastAlerta(`${payload.new.device_id || 'Camioneta'} — ${payload.new.estado}`, detalle, tipo);
+              if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification(`${payload.new.device_id || 'Camioneta'} — ${payload.new.estado}`, { body: detalle });
+              }
             }
           }
         }).subscribe();
@@ -1270,7 +1345,6 @@
       } else fitAllFleet();
     });
 
-    // Refresco cada 30 s para actualizar estado "Sin señal (>3 min)" en panel y mapa
     setInterval(() => {
       if (isLiveMode && vehiclesMap.size > 0) {
         for (const v of vehiclesMap.values()) updateVehicleOnMap(v, false);

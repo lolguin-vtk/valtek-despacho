@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reporte de Entregas y Cedibles — Valtek</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #131c31;
+      --border: #23304d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .topbar-nav {
+      margin-bottom: 12px;
+    }
+    .back-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .back-link:hover { color: var(--text); }
+
+    /* Barra superior de controles (NO sale en el PDF) */
+    .controls {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      margin-bottom: 20px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .control-group.grow {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .control-group label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    input[type="date"], input[type="search"], select {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color-scheme: dark;
+      outline: none;
+    }
+
+    input[type="search"]:focus, input[type="date"]:focus, select:focus {
+      border-color: var(--blue);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-blue { background: var(--blue); }
+    .btn-green { background: var(--green); margin-left: auto; }
+    .btn:active { transform: scale(0.98); }
+
+    /* Hoja de reporte */
+    .report-sheet {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+
+    .report-header {
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .report-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .report-logo {
+      max-height: 44px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    .report-title {
+      font-size: 21px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .report-meta {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 3px;
+    }
+
+    .summary-pills {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .pill.total { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .pill.parcial { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .pill.rechazo { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+
+    /* Tarjeta de cada entrega */
+    .delivery-item {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .delivery-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .delivery-name {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .delivery-sub {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 2px;
+      line-height: 1.45;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .badge-total { background: #dcfce7; color: #166534; }
+    .badge-parcial { background: #fef3c7; color: #92400e; }
+    .badge-rechazo { background: #fee2e2; color: #991b1b; }
+    .badge-pendiente { background: #e2e8f0; color: #475569; }
+
+    .obs-box {
+      background: #f8fafc;
+      border-left: 4px solid #64748b;
+      padding: 9px 12px;
+      font-size: 13.5px;
+      color: #1e293b;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 12px;
+    }
+
+    .photos-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 10px;
+    }
+
+    .photos-row a {
+      display: block;
+      cursor: zoom-in;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .photos-row img {
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      display: block;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .photos-row a:hover img {
+      opacity: 0.85;
+      border-color: #2563eb;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: #64748b;
+      padding: 40px 16px;
+      font-size: 15px;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .topbar-nav, .controls {
+        display: none !important;
+      }
+      .container {
+        max-width: 100%;
+      }
+      .report-sheet {
+        box-shadow: none;
+        padding: 0;
+        border-radius: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar-nav">
+      <a href="index.html" class="back-link">← Volver al inicio</a>
+    </div>
+
+    <!-- CONTROLES -->
+    <div class="controls">
+      <div class="control-group">
+        <label for="dateInput">Fecha</label>
+        <input type="date" id="dateInput" />
+      </div>
+      <div class="control-group">
+        <label for="truckFilter">Camioneta</label>
+        <select id="truckFilter">
+          <option value="ALL">Todas las camionetas</option>
+          <option value="camioneta-1">Sebastián (camioneta-1)</option>
+          <option value="camioneta-2">Ricardo (camioneta-2)</option>
+          <option value="camioneta-3">Alonso (camioneta-3)</option>
+          <option value="camioneta-4">camioneta-4</option>
+        </select>
+      </div>
+      <div class="control-group grow">
+        <label for="searchInput">Buscar (Doc / RUT / Cliente)</label>
+        <input type="search" id="searchInput" placeholder="Ej. 45821, 76.123..." />
+      </div>
+      <button class="btn btn-blue" id="btnLoad">Buscar</button>
+      <button class="btn btn-green" id="btnPrint">Descargar PDF</button>
+    </div>
+
+    <!-- REPORTE IMPRIMIBLE -->
+    <div class="report-sheet" id="reportSheet">
+      <div class="report-header">
+        <div class="report-brand">
+          <img src="https://valtek.cl/wp-content/uploads/2026/01/Valtek-0.png" alt="Valtek" class="report-logo" />
+          <div>
+            <div class="report-title">Reporte de Entregas y Cedibles</div>
+            <div class="report-meta" id="reportMeta">Cargando...</div>
+          </div>
+        </div>
+        <div class="summary-pills" id="summaryPills"></div>
+      </div>
+
+      <div id="reportBody">
+        <div class="empty-msg">Selecciona una fecha y haz clic en "Buscar".</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://zvbxqorqawyojtxfkdcx.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_mfpTOqT1U9d3t4SVIx9_Eg_ppWivqoR';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const dateInput = document.getElementById('dateInput');
+    const truckFilter = document.getElementById('truckFilter');
+    const searchInput = document.getElementById('searchInput');
+    const reportMeta = document.getElementById('reportMeta');
+    const summaryPills = document.getElementById('summaryPills');
+    const reportBody = document.getElementById('reportBody');
+
+    let loadedRows = [];
+
+    dateInput.value = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago',
+      year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+
+    function normalizeEstado(raw) {
+      const v = String(raw || 'Pendiente').trim().toLowerCase();
+      if (v === 'total' || v.includes('total') || v.includes('entregado')) {
+        return { label: 'Total', cls: 'badge-total' };
+      }
+      if (v === 'parcial' || v.includes('parcial') || v.includes('observ')) {
+        return { label: 'Parcial', cls: 'badge-parcial' };
+      }
+      if (v.includes('rechaz')) {
+        return { label: 'Rechazo', cls: 'badge-rechazo' };
+      }
+      return { label: 'Pendiente', cls: 'badge-pendiente' };
+    }
+
+    function parseFotosUrls(raw) {
+      if (Array.isArray(raw)) return raw.filter(Boolean);
+      if (typeof raw === 'string' && raw.trim()) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed.filter(Boolean);
+        } catch (_) {
+          return [raw.trim()];
+        }
+      }
+      return [];
+    }
+
+    function formatHora(iso) {
+      if (!iso) return '—';
+      return new Date(iso).toLocaleTimeString('es-CL', {
+        timeZone: 'America/Santiago',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function ensureTruckOptions(rows) {
+      const currentVal = truckFilter.value;
+      const existing = new Set(Array.from(truckFilter.options).map((o) => o.value));
+      for (const r of rows) {
+        if (r.device_id && !existing.has(r.device_id)) {
+          const opt = document.createElement('option');
+          opt.value = r.device_id;
+          opt.textContent = r.device_id;
+          truckFilter.appendChild(opt);
+          existing.add(r.device_id);
+        }
+      }
+      truckFilter.value = currentVal;
+    }
+
+    function renderRows() {
+      const fecha = dateInput.value;
+      const truck = truckFilter.value;
+      const q = searchInput.value.trim().toLowerCase();
+
+      const filtered = loadedRows.filter((r) => {
+        if (!q) return true;
+        const haystack = `${r.nombre_cliente || ''} ${r.documento || ''} ${r.rut || ''} ${r.direccion || ''}`.toLowerCase();
+        return haystack.includes(q);
+      });
+
+      reportMeta.textContent = `Fecha: ${fecha} • Vehículo: ${truck === 'ALL' ? 'Todos' : truck}${q ? ` • Filtro: "${q}"` : ''}`;
+
+      const total = filtered.length;
+      const countTotal = filtered.filter((r) => normalizeEstado(r.estado).label === 'Total').length;
+      const countParcial = filtered.filter((r) => normalizeEstado(r.estado).label === 'Parcial').length;
+      const countRechazo = filtered.filter((r) => normalizeEstado(r.estado).label === 'Rechazo').length;
+      const countPend = total - countTotal - countParcial - countRechazo;
+
+      summaryPills.innerHTML = `
+        <span class="pill">Total ruta: ${total}</span>
+        <span class="pill total">Total: ${countTotal}</span>
+        <span class="pill parcial">Parcial: ${countParcial}</span>
+        <span class="pill rechazo">Rechazo: ${countRechazo}</span>
+        ${countPend > 0 ? `<span class="pill">Pendiente: ${countPend}</span>` : ''}
+      `;
+
+      if (!total) {
+        reportBody.innerHTML = '<div class="empty-msg">No hay entregas que coincidan con los filtros seleccionados.</div>';
+        return;
+      }
+
+      reportBody.innerHTML = filtered.map((row) => {
+        const est = normalizeEstado(row.estado);
+        const fotos = parseFotosUrls(row.fotos_urls);
+        const nota = row.nota ? escapeHtml(row.nota) : 'Sin observaciones.';
+
+        return `
+          <div class="delivery-item">
+            <div class="delivery-top">
+              <div>
+                <div class="delivery-name">#${escapeHtml(row.orden)} — ${escapeHtml(row.nombre_cliente)}</div>
+                <div class="delivery-sub">
+                  <b>${escapeHtml(row.device_id)}</b> • Doc: ${escapeHtml(row.documento || '—')} • RUT: ${escapeHtml(row.rut || '—')} • Hora: ${formatHora(row.entregado_at)}
+                  <br />${escapeHtml(row.direccion || 'Sin dirección')}
+                </div>
+              </div>
+              <span class="badge ${est.cls}">${est.label}</span>
+            </div>
+
+            <div class="obs-box"><strong>Observación:</strong> ${nota}</div>
+
+            ${fotos.length ? `
+              <div class="photos-row">
+                ${fotos.map((url) => `
+                  <a href="${escapeHtml(url)}" target="_blank" rel="noopener" title="Clic para ver en tamaño original">
+                    <img src="${escapeHtml(url)}" alt="Cedible" />
+                  </a>
+                `).join('')}
+              </div>
+            ` : '<div style="font-size:13px;color:#94a3b8;">Sin fotos adjuntas.</div>'}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadReport() {
+      const fecha = dateInput.value;
+      const truck = truckFilter.value;
+      reportBody.innerHTML = '<div class="empty-msg">Cargando entregas...</div>';
+
+      let query = db
+        .from('rutas_entregas')
+        .select('*')
+        .eq('fecha', fecha)
+        .order('device_id', { ascending: true })
+        .order('orden', { ascending: true });
+
+      if (truck !== 'ALL') query = query.eq('device_id', truck);
+
+      const { data, error } = await query;
+
+      if (error) {
+        reportBody.innerHTML = `<div class="empty-msg">Error: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      loadedRows = data || [];
+      ensureTruckOptions(loadedRows);
+      renderRows();
+    }
+
+    document.getElementById('btnLoad').addEventListener('click', loadReport);
+    document.getElementById('btnPrint').addEventListener('click', () => window.print());
+    truckFilter.addEventListener('change', loadReport);
+    dateInput.addEventListener('change', loadReport);
+    searchInput.addEventListener('input', renderRows);
+
+    loadReport();
+  </script>
+</body>
+</html>
