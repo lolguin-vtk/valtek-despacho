@@ -233,8 +233,73 @@
     .metric-label { font-size: 11.5px; color: var(--text-secondary); }
     .metric-value { font-size: 19px; font-weight: 700; color: var(--text-primary); }
     .metric-sub { font-size: 11px; color: var(--text-muted); }
-    .battery-bar { width: 100%; height: 5px; background: #0b111e; border-radius: 999px; overflow: hidden; margin-top: 4px; }
-    .battery-fill { height: 100%; width: 0%; background: var(--accent-green); border-radius: 999px; transition: width 0.3s ease, background-color 0.3s ease; }
+
+    /* ================= AVANCE DE ENTREGAS ================= */
+    .delivery-progress-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .delivery-row-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(9, 13, 22, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .delivery-row-btn:hover {
+      background: var(--bg-card-hover);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    .delivery-row-btn.active {
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.1);
+    }
+    .delivery-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .delivery-pct {
+      color: #34d399;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .delivery-bar-track {
+      width: 100%;
+      height: 8px;
+      background: #090d16;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .delivery-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #10b981);
+      transition: width 0.3s ease;
+    }
+    .delivery-row-sub {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
 
     .stops-section { display: flex; flex-direction: column; flex: 1; }
     .stops-header-badge {
@@ -407,7 +472,7 @@
             <span>Estado actual</span>
             <span class="selected-device-pill" id="selectedDevicePill">Toda la flota</span>
           </div>
-          <div class="metrics-grid">
+          <div class="metrics-grid" style="margin-bottom: 12px;">
             <div class="metric-card">
               <div class="metric-label">Último reporte</div>
               <div class="metric-value" id="metricTime">--:--:--</div>
@@ -418,16 +483,14 @@
               <div class="metric-value"><span id="metricSpeed">--</span> <span style="font-size:12px; color:var(--text-secondary);">km/h</span></div>
               <div class="metric-sub" id="metricMotionState">Estado: —</div>
             </div>
-            <div class="metric-card">
-              <div class="metric-label">Batería</div>
-              <div class="metric-value"><span id="metricBattery">--</span><span style="font-size:13px; color:var(--text-secondary);">%</span></div>
-              <div class="battery-bar"><div class="battery-fill" id="batteryFill"></div></div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-label">Total de puntos</div>
-              <div class="metric-value" id="metricCount">0</div>
-              <div class="metric-sub" id="metricCountSub">Registros GPS</div>
-            </div>
+          </div>
+
+          <div class="section-title">
+            <span>Avance de entregas</span>
+            <span class="selected-device-pill" id="deliveryGlobalPct">0%</span>
+          </div>
+          <div class="delivery-progress-box" id="deliveryProgressList">
+            <div class="empty-state">Sin entregas cargadas para la fecha.</div>
           </div>
         </section>
 
@@ -677,20 +740,12 @@
       a.href = url; a.download = filename; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
-    function applyBatteryBarStyle(fillEl, battVal) {
-      const pct = battVal !== null ? Math.max(0, Math.min(100, battVal)) : 0;
-      fillEl.style.width = `${pct}%`;
-      if (battVal === null) fillEl.style.background = 'var(--text-muted)';
-      else if (battVal <= 20) fillEl.style.background = 'var(--accent-red)';
-      else if (battVal <= 45) fillEl.style.background = 'var(--accent-amber)';
-      else fillEl.style.background = 'var(--accent-green)';
-    }
 
     // =========================================================================
     // AJUSTE DE RUTA A LAS CALLES (TRAMOS CONTINUOS + OSRM)
     // =========================================================================
-    const PARKED_RADIUS_M = 50;  // por debajo de esto, "detenido": no se corta el tramo
-    const MIN_STEP_M = 10;       // ignora jitter GPS al sumar km
+    const PARKED_RADIUS_M = 50;
+    const MIN_STEP_M = 10;
 
     function splitIntoContinuousSegments(points) {
       if (!points || points.length === 0) return [];
@@ -740,7 +795,7 @@
       if (chunk.length < 2) return fallback;
       const coords = chunk.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
       if (osrmChunkCache.has(coords)) return osrmChunkCache.get(coords);
-      if ((osrmFailedUntil.get(coords) || 0) > Date.now()) return fallback; // no martillar al servidor
+      if ((osrmFailedUntil.get(coords) || 0) > Date.now()) return fallback;
 
       const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&continue_straight=true`;
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -758,10 +813,10 @@
           const path = json.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
           osrmChunkCache.set(coords, path);
           return path;
-        } catch (_) { /* timeout o red: reintenta */ }
+        } catch (_) {}
         finally { clearTimeout(timer); }
       }
-      osrmFailedUntil.set(coords, Date.now() + 60000); // reintenta recién en 1 min
+      osrmFailedUntil.set(coords, Date.now() + 60000);
       return fallback;
     }
 
@@ -800,7 +855,7 @@
       const timer = setTimeout(async () => {
         const token = (v._osrmToken = (v._osrmToken || 0) + 1);
         const snapped = await fetchOsrmRoadPath(v.segments);
-        if (token !== v._osrmToken) return; // llegó una petición más nueva
+        if (token !== v._osrmToken) return;
         if (snapped && useOsrmSnapping && vehiclesMap.get(v.deviceId) === v) {
           v.snappedCoords = snapped;
           v.polyline.setLatLngs(snapped);
@@ -812,11 +867,19 @@
     // =========================================================================
     // RUTA PLANIFICADA (rutas_entregas) — Compatible Total / Parcial / Rechazo
     // =========================================================================
+    function classifyEntregaEstado(raw) {
+      const e = String(raw || 'Pendiente').trim().toLowerCase();
+      if (e === 'total' || e.includes('total') || e.includes('entregado')) return 'total';
+      if (e === 'parcial' || e.includes('parcial') || e.includes('obs')) return 'parcial';
+      if (e.includes('rechaz')) return 'rechazo';
+      return 'pendiente';
+    }
+
     function getStatusPinClass(estado) {
-      const e = String(estado || '').toLowerCase();
-      if (e === 'total' || e.includes('total') || e.includes('entregado')) return 'entregado';
-      if (e === 'parcial' || e.includes('parcial') || e.includes('obs')) return 'observacion';
-      if (e.includes('rechaz')) return 'rechazado';
+      const st = classifyEntregaEstado(estado);
+      if (st === 'total') return 'entregado';
+      if (st === 'parcial') return 'observacion';
+      if (st === 'rechazo') return 'rechazado';
       return 'pendiente';
     }
 
@@ -830,12 +893,10 @@
         if (error) throw error;
         plannedStops = (data || []).filter((s) => s.lat !== null && s.lng !== null);
         renderPlannedRoutesOnMap();
+        renderDeliveryProgress();
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
-        const code = err && err.code ? err.code : '';
-        const details = err && err.details ? err.details : '';
-        const hint = err && err.hint ? err.hint : '';
-        console.warn(`Error cargando rutas_entregas: ${msg} | code=${code} | details=${details} | hint=${hint}`);
+        console.warn(`Error cargando rutas_entregas: ${msg}`);
       }
     }
 
@@ -881,6 +942,71 @@
       }
     }
 
+    function renderDeliveryProgress() {
+      const container = document.getElementById('deliveryProgressList');
+      const globalBadge = document.getElementById('deliveryGlobalPct');
+      if (!container || !globalBadge) return;
+
+      if (!plannedStops || plannedStops.length === 0) {
+        globalBadge.textContent = '0%';
+        container.innerHTML = '<div class="empty-state">Sin entregas cargadas para la fecha.</div>';
+        return;
+      }
+
+      const byTruck = new Map();
+      for (const s of plannedStops) {
+        const dev = s.device_id || 'Sin asignar';
+        if (!byTruck.has(dev)) {
+          byTruck.set(dev, { deviceId: dev, total: 0, ok: 0, parcial: 0, rechazo: 0, pendiente: 0 });
+        }
+        const row = byTruck.get(dev);
+        row.total++;
+        const st = classifyEntregaEstado(s.estado);
+        if (st === 'total') row.ok++;
+        else if (st === 'parcial') row.parcial++;
+        else if (st === 'rechazo') row.rechazo++;
+        else row.pendiente++;
+      }
+
+      const rows = Array.from(byTruck.values()).sort((a, b) => a.deviceId.localeCompare(b.deviceId));
+      const totalStops = plannedStops.length;
+      const totalDone = rows.reduce((acc, r) => acc + r.ok + r.parcial + r.rechazo, 0);
+      const globalPct = Math.round((totalDone / totalStops) * 100);
+      globalBadge.textContent = `${globalPct}% (${totalDone}/${totalStops})`;
+
+      const visibleRows = selectedDeviceId
+        ? rows.filter((r) => r.deviceId === selectedDeviceId)
+        : rows;
+
+      container.innerHTML = '';
+      for (const r of (visibleRows.length ? visibleRows : rows)) {
+        const done = r.ok + r.parcial + r.rechazo;
+        const pct = r.total > 0 ? Math.round((done / r.total) * 100) : 0;
+        const color = vehiclesMap.has(r.deviceId) ? vehiclesMap.get(r.deviceId).color : '#38bdf8';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `delivery-row-btn${selectedDeviceId === r.deviceId ? ' active' : ''}`;
+        btn.innerHTML = `
+          <div class="delivery-row-top">
+            <span><span style="color:${color};">●</span> ${escapeHtml(r.deviceId)}</span>
+            <span class="delivery-pct">${pct}% de 100%</span>
+          </div>
+          <div class="delivery-bar-track">
+            <div class="delivery-bar-fill" style="width:${pct}%;"></div>
+          </div>
+          <div class="delivery-row-sub">
+            <span>${done}/${r.total} entregas</span>
+            <span>✓ ${r.ok} · ◐ ${r.parcial} · ✕ ${r.rechazo}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          selectVehicle(selectedDeviceId === r.deviceId ? null : r.deviceId, false);
+        });
+        container.appendChild(btn);
+      }
+    }
+
     // =========================================================================
     // CIERRE DE MES PROTEGIDO VÍA EDGE FUNCTION (SIN CLAVE EN FRONTEND)
     // =========================================================================
@@ -911,13 +1037,9 @@
       try {
         const res = await fetch(CIERRE_MES_URL, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: SUPABASE_KEY
-          },
+          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
           body: JSON.stringify({ action: 'verify', password: pass })
         });
-
         if (!res.ok) throw new Error('Clave incorrecta');
 
         adminSessionPass = pass;
@@ -1000,7 +1122,6 @@
 
       const firstDelivery = deliveryTimes.length ? deliveryTimes[0] : null;
       const lastDelivery = deliveryTimes.length ? deliveryTimes[deliveryTimes.length - 1] : null;
-
       if (!pts || pts.length === 0) return { startMs: firstDelivery, endMs: lastDelivery };
 
       let moveStartIdx = -1;
@@ -1022,10 +1143,10 @@
 
       const startGps = moveStartIdx !== -1 ? pts[moveStartIdx].t : pts[0].t;
       const endGps = moveEndIdx !== -1 ? pts[moveEndIdx].t : pts[lastIdx].t;
-
-      const startMs = firstDelivery ? Math.min(startGps, firstDelivery) : startGps;
-      const endMs = lastDelivery ? Math.max(endGps, lastDelivery) : endGps;
-      return { startMs, endMs };
+      return {
+        startMs: firstDelivery ? Math.min(startGps, firstDelivery) : startGps,
+        endMs: lastDelivery ? Math.max(endGps, lastDelivery) : endGps
+      };
     }
 
     function buildMonthlySummaryCsv(entregas, gpsRows) {
@@ -1067,42 +1188,20 @@
         }
 
         rows.push({
-          fecha: grp.fecha,
-          deviceId: grp.deviceId,
-          choferLabel: formatTruckLabel(grp.deviceId),
-          startMs,
-          endMs,
-          durationMs,
-          km,
-          totalPuntos: grp.entregas.length,
-          conforme,
-          parcial,
-          rechazo,
-          pendiente
+          fecha: grp.fecha, deviceId: grp.deviceId, choferLabel: formatTruckLabel(grp.deviceId),
+          startMs, endMs, durationMs, km, totalPuntos: grp.entregas.length,
+          conforme, parcial, rechazo, pendiente
         });
       }
 
       rows.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.deviceId.localeCompare(b.deviceId));
-
-      const headers = [
-        'Fecha', 'Camioneta_ID', 'Chofer_Camioneta', 'Hora_Inicio', 'Hora_Termino',
-        'Tiempo_Ruta', 'Kilometros', 'Puntos_Ruta', 'Conformes', 'Parciales', 'Rechazos', 'Pendientes'
-      ];
+      const headers = ['Fecha', 'Camioneta_ID', 'Chofer_Camioneta', 'Hora_Inicio', 'Hora_Termino', 'Tiempo_Ruta', 'Kilometros', 'Puntos_Ruta', 'Conformes', 'Parciales', 'Rechazos', 'Pendientes'];
       const lines = [headers.join(';')];
       for (const r of rows) {
         lines.push([
-          formatDisplayDateFromStr(r.fecha),
-          r.deviceId,
-          r.choferLabel,
-          formatHoraShortMs(r.startMs),
-          formatHoraShortMs(r.endMs),
-          formatDurationShortMs(r.durationMs),
-          r.km.toFixed(2).replace('.', ','),
-          r.totalPuntos,
-          r.conforme,
-          r.parcial,
-          r.rechazo,
-          r.pendiente
+          formatDisplayDateFromStr(r.fecha), r.deviceId, r.choferLabel,
+          formatHoraShortMs(r.startMs), formatHoraShortMs(r.endMs), formatDurationShortMs(r.durationMs),
+          r.km.toFixed(2).replace('.', ','), r.totalPuntos, r.conforme, r.parcial, r.rechazo, r.pendiente
         ].map(csvEscape).join(';'));
       }
       return '\uFEFF' + lines.join('\r\n');
@@ -1130,11 +1229,8 @@
         setCierreStatus(`Descargando respaldo de ${ym}...`);
         const [entregas, gpsRows] = await Promise.all([fetchAllEntregasForMonth(firstDate, lastDate), fetchAllLogsForRange(startISO, endISO)]);
 
-        // 1. Resumen consolidado de rutas, horarios y kilómetros del mes
-        const summaryCsv = buildMonthlySummaryCsv(entregas, gpsRows);
-        downloadBlob(new Blob([summaryCsv], { type: 'text/csv;charset=utf-8;' }), `resumen_rutas_${ym}.csv`);
+        downloadBlob(new Blob([buildMonthlySummaryCsv(entregas, gpsRows)], { type: 'text/csv;charset=utf-8;' }), `resumen_rutas_${ym}.csv`);
 
-        // 2. Detalle completo de entregas
         const entHeaders = ['fecha','device_id','orden','nombre_cliente','rut','documento','direccion','estado','nota','entregado_at','lat','lng','fotos_urls'];
         const entLines = [entHeaders.join(';')];
         const photoTasks = [];
@@ -1142,19 +1238,15 @@
 
         for (const r of entregas) {
           const urls = Array.isArray(r.fotos_urls) ? r.fotos_urls.filter(Boolean) : [];
-          urls.forEach((url, idx) => {
-            photoTasks.push({ url, fileName: getCedibleFileName(r.documento, idx, usedZipNames) });
-          });
+          urls.forEach((url, idx) => { photoTasks.push({ url, fileName: getCedibleFileName(r.documento, idx, usedZipNames) }); });
           entLines.push([r.fecha, r.device_id, r.orden, r.nombre_cliente, r.rut, r.documento, r.direccion, r.estado, r.nota || '', r.entregado_at || '', r.lat ?? '', r.lng ?? '', urls.join(' | ')].map(csvEscape).join(';'));
         }
         downloadBlob(new Blob(['\uFEFF' + entLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `rutas_entregas_${ym}.csv`);
 
-        // 3. Puntos GPS crudos
         const gpsLines = [['device_id','fecha','hora','speed','battery','lat','lng'].join(';')];
         for (const p of gpsRows) gpsLines.push([p.device_id, formatDate(p.created_at), formatTime(p.created_at), Math.round(p.speed ?? 0), p.battery ?? '', p.lat, p.lng].map(csvEscape).join(';'));
         downloadBlob(new Blob(['\uFEFF' + gpsLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `gps_logs_${ym}.csv`);
 
-        // 4. ZIP de cedibles renombrados
         let downloadedPhotos = 0;
         if (photoTasks.length > 0 && typeof JSZip === 'function') {
           const zip = new JSZip();
@@ -1166,15 +1258,13 @@
               try {
                 const res = await fetch(item.url);
                 if (!res.ok) return;
-                const blob = await res.blob();
-                zip.file(item.fileName, blob);
+                zip.file(item.fileName, await res.blob());
                 downloadedPhotos++;
               } catch (e) {}
             }));
           }
           if (downloadedPhotos > 0) {
-            const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-            downloadBlob(zipBlob, `cedibles_${ym}.zip`);
+            downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'STORE' }), `cedibles_${ym}.zip`);
           }
         }
 
@@ -1198,31 +1288,17 @@
       try {
         const res = await fetch(CIERRE_MES_URL, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: SUPABASE_KEY
-          },
-          body: JSON.stringify({
-            action: 'cleanup',
-            password: adminSessionPass,
-            month: ym,
-            deleteGpsLogs: chkDeleteGpsLogs.checked
-          })
+          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+          body: JSON.stringify({ action: 'cleanup', password: adminSessionPass, month: ym, deleteGpsLogs: chkDeleteGpsLogs.checked })
         });
-
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error al limpiar datos');
 
-        setCierreStatus(
-          `✅ Limpieza de ${ym} completada (${data.deletedPhotos} fotos y ${data.deletedEntregas} entregas eliminadas${data.deletedGpsLogs ? ' + GPS' : ''}).`,
-          'ok'
-        );
+        setCierreStatus(`✅ Limpieza de ${ym} completada (${data.deletedPhotos} fotos y ${data.deletedEntregas} entregas eliminadas${data.deletedGpsLogs ? ' + GPS' : ''}).`, 'ok');
         await loadLogsForDate(activeDateStr);
       } catch (err) {
         setCierreStatus(`Error: ${err.message}`, 'error');
-      } finally {
-        btnDescargarRespaldoMes.disabled = false;
-      }
+      } finally { btnDescargarRespaldoMes.disabled = false; }
     });
 
     // =========================================================================
@@ -1417,12 +1493,10 @@
       }
 
       const focusEl = document.getElementById('mapFocusText');
-      const batteryFill = document.getElementById('batteryFill');
       if (selectedDeviceId && vehiclesMap.has(selectedDeviceId)) {
         const v = vehiclesMap.get(selectedDeviceId), l = v.points[v.points.length - 1];
         const sinSenal = isNoSignal(l.created_at);
         const sp = sinSenal ? 0 : Math.round(l.speed);
-        const batt = l.battery != null ? Math.round(l.battery) : null;
 
         focusEl.innerHTML = `<strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong>`;
         document.getElementById('selectedDevicePill').textContent = v.deviceId;
@@ -1430,17 +1504,11 @@
         document.getElementById('metricDate').textContent = formatDate(l.created_at);
         document.getElementById('metricSpeed').textContent = sp;
         document.getElementById('metricMotionState').textContent = sinSenal ? 'Sin señal (>3 min)' : (sp > 2 ? 'En movimiento' : 'Detenido');
-        document.getElementById('metricBattery').textContent = batt !== null ? batt : '--';
-        applyBatteryBarStyle(batteryFill, batt);
-        document.getElementById('metricCount').textContent = v.points.length;
-        document.getElementById('metricCountSub').textContent = `${(v.km || 0).toFixed(1)} km recorridos`;
       } else {
         focusEl.innerHTML = `Flota: <strong style="color:#38bdf8;">${vehiclesMap.size}</strong>`;
         document.getElementById('selectedDevicePill').textContent = `Toda la flota (${vehiclesMap.size})`;
-        let tot = 0, totKm = 0, last = null;
+        let last = null;
         for (const v of vehiclesMap.values()) {
-          tot += v.points.length;
-          totKm += (v.km || 0);
           if (v.points.length > 0) {
             const p = v.points[v.points.length - 1];
             if (!last || new Date(p.created_at) > new Date(last.created_at)) last = p;
@@ -1448,7 +1516,6 @@
         }
         const sinSenal = last ? isNoSignal(last.created_at) : false;
         const sp = last ? (sinSenal ? 0 : Math.round(last.speed)) : '--';
-        const batt = last && last.battery != null ? Math.round(last.battery) : null;
 
         document.getElementById('metricTime').textContent = last ? formatTime(last.created_at) : '--:--:--';
         document.getElementById('metricDate').textContent = last ? last.device_id : 'Sin reportes';
@@ -1456,11 +1523,9 @@
         document.getElementById('metricMotionState').textContent = last
           ? (sinSenal ? 'Sin señal (>3 min)' : (sp > 2 ? 'En movimiento' : 'Detenido'))
           : 'Estado: —';
-        document.getElementById('metricBattery').textContent = batt !== null ? batt : '--';
-        applyBatteryBarStyle(batteryFill, batt);
-        document.getElementById('metricCount').textContent = tot;
-        document.getElementById('metricCountSub').textContent = `${totKm.toFixed(1)} km en total`;
       }
+
+      renderDeliveryProgress();
 
       const stopsList = document.getElementById('stopsList');
       stopsLayerGroup.clearLayers();
@@ -1533,7 +1598,7 @@
           if (payload.eventType === 'INSERT' && payload.new && payload.new.fecha === activeDateStr) loadPlannedRoutesForDate(activeDateStr);
           else if (payload.eventType === 'UPDATE' && payload.new) {
             const idx = plannedStops.findIndex((s) => s.id === payload.new.id);
-            if (idx !== -1) { plannedStops[idx] = { ...plannedStops[idx], ...payload.new }; renderPlannedRoutesOnMap(); }
+            if (idx !== -1) { plannedStops[idx] = { ...plannedStops[idx], ...payload.new }; renderPlannedRoutesOnMap(); renderDeliveryProgress(); }
             if (payload.new.estado && payload.new.estado !== 'Pendiente') {
               const estLower = String(payload.new.estado).toLowerCase();
               const tipo = estLower.includes('rechaz') ? 'error' : (estLower.includes('parcial') || estLower.includes('obs')) ? 'obs' : 'ok';
