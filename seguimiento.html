@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Panel de Flota GPS — Santiago RM</title>
+  <script src="auth-gate.js"></script>
 
   <!-- Leaflet CSS -->
   <link
@@ -432,7 +433,7 @@
 
         <section class="stops-section">
           <div class="section-title">
-            <span>Detenciones (&lt;40 m, &gt;3 min)</span>
+            <span>Detenciones (<40 m, >3 min)</span>
             <span class="stops-header-badge" id="stopsCountBadge">0</span>
           </div>
           <div class="stops-list" id="stopsList">
@@ -455,7 +456,7 @@
     <div class="modal-card" style="max-width: 340px;">
       <div class="modal-header">
         <div class="modal-title">🔒 Clave de administrador</div>
-        <button type="button" class="modal-close" id="btnCloseAuthModal">&times;</button>
+        <button type="button" class="modal-close" id="btnCloseAuthModal">×</button>
       </div>
       <div class="date-input-wrap" style="padding: 8px 12px;">
         <input
@@ -478,10 +479,10 @@
     <div class="modal-card">
       <div class="modal-header">
         <div class="modal-title">🔒 Cierre de mes y limpieza</div>
-        <button type="button" class="modal-close" id="btnCloseCierreMes">&times;</button>
+        <button type="button" class="modal-close" id="btnCloseCierreMes">×</button>
       </div>
       <p class="modal-desc">
-        Primero descarga el respaldo completo del mes (<strong>CSV de entregas</strong>, <strong>CSV de GPS</strong> y <strong>ZIP con fotos renombradas a CEDIBLE_XXXXXX.JPG</strong>). Luego se habilita el borrado seguro vía servidor.
+        Primero descarga el respaldo completo del mes (<strong>CSV resumen de rutas y km</strong>, <strong>CSV de entregas</strong>, <strong>CSV de GPS</strong> y <strong>ZIP con fotos renombradas a CEDIBLE_XXXXXX.JPG</strong>). Luego se habilita el borrado seguro vía servidor.
       </p>
       <div class="date-input-wrap">
         <label for="cierreMonthInput">Mes:</label>
@@ -517,11 +518,18 @@
     const ENTREGAS_TABLE = 'rutas_entregas';
     const CIERRE_MES_URL = `${SUPABASE_URL}/functions/v1/cierre-mes`;
 
+    const DRIVER_NAMES = {
+      'camioneta-1': 'Sebastián (camioneta-1)',
+      'camioneta-2': 'Ricardo (camioneta-2)',
+      'camioneta-3': 'Alonso (camioneta-3)'
+    };
+
     const SANTIAGO_COORDS = [-33.4489, -70.6693];
     const BODEGA_COORDS = [-33.5492, -70.7082];
     const STOP_RADIUS_METERS = 40;
     const STOP_MIN_DURATION_MS = 3 * 60 * 1000;
     const NO_SIGNAL_THRESHOLD_MS = 3 * 60 * 1000;
+    const ROUTE_MOVE_START_M = 30;
     const FLEET_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316'];
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -541,13 +549,14 @@
     let heatLayer = null;
     const osrmTimers = new Map();
     const osrmChunkCache = new Map();
+    const osrmFailedUntil = new Map();
 
     // =========================================================================
     // MAPA LEAFLET
     // =========================================================================
     const map = L.map('map', { center: SANTIAGO_COORDS, zoom: 12, zoomControl: true });
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16, maxZoom: 19, attribution: '&copy; Esri | OSRM'
+      maxNativeZoom: 16, maxZoom: 19, attribution: '© Esri | OSRM'
     }).addTo(map);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
       maxNativeZoom: 16, maxZoom: 19
@@ -572,7 +581,10 @@
     btnToggleOsrm.addEventListener('click', () => {
       useOsrmSnapping = !useOsrmSnapping;
       btnToggleOsrm.classList.toggle('active-toggle', useOsrmSnapping);
-      for (const v of vehiclesMap.values()) updateVehicleOnMap(v, true);
+      for (const v of vehiclesMap.values()) {
+        if (useOsrmSnapping) v.snappedCoords = null;
+        updateVehicleOnMap(v, true);
+      }
     });
 
     const btnToggleHeatmap = document.getElementById('btnToggleHeatmap');
@@ -608,6 +620,7 @@
     // UTILIDADES
     // =========================================================================
     const timeFormatter = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    const shortTimeFormatter = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
     const dateFormatter = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric' });
     const isoDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -615,11 +628,20 @@
     function formatDisplayDateFromStr(dateStr) { const [y, m, d] = dateStr.split('-'); return `${d}-${m}-${y}`; }
     function formatTime(iso) { return timeFormatter.format(new Date(iso)); }
     function formatDate(iso) { return dateFormatter.format(new Date(iso)); }
+    function formatHoraShortMs(ms) { return (ms && Number.isFinite(ms)) ? shortTimeFormatter.format(new Date(ms)) : '—'; }
+    function formatDurationShortMs(ms) {
+      if (!ms || !Number.isFinite(ms) || ms <= 0) return '—';
+      const totalMin = Math.round(ms / 60000);
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+    }
+    function formatTruckLabel(deviceId) { return DRIVER_NAMES[deviceId] || deviceId || 'Sin asignar'; }
     function isNoSignal(iso) {
       if (!isLiveMode || !iso) return false;
       return (Date.now() - new Date(iso).getTime()) > NO_SIGNAL_THRESHOLD_MS;
     }
-    function escapeHtml(str) { return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function escapeHtml(str) { return String(str ?? '').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"'); }
     function csvEscape(v) { const s = v === null || v === undefined ? '' : String(v); return (s.includes(';') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s; }
     function hexToRgba(hex, alpha) { const n = parseInt(hex.replace('#',''), 16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${alpha})`; }
     function formatDuration(ms) {
@@ -665,8 +687,39 @@
     }
 
     // =========================================================================
-    // AJUSTE DE RUTA A LAS CALLES (OSRM POR TRAMOS CONSECUTIVOS + CACHÉ)
+    // AJUSTE DE RUTA A LAS CALLES (TRAMOS CONTINUOS + OSRM)
     // =========================================================================
+    const PARKED_RADIUS_M = 50;  // por debajo de esto, "detenido": no se corta el tramo
+    const MIN_STEP_M = 10;       // ignora jitter GPS al sumar km
+
+    function splitIntoContinuousSegments(points) {
+      if (!points || points.length === 0) return [];
+      const segs = [[points[0]]];
+      for (let i = 1; i < points.length; i++) {
+        const prev = points[i - 1], curr = points[i];
+        const lost = (curr.t - prev.t) > NO_SIGNAL_THRESHOLD_MS &&
+                     haversineMeters(prev.lat, prev.lng, curr.lat, curr.lng) > PARKED_RADIUS_M;
+        if (lost) segs.push([curr]); else segs[segs.length - 1].push(curr);
+      }
+      return segs;
+    }
+
+    function calculateVehicleKm(segments) {
+      let meters = 0;
+      for (const seg of segments) {
+        let anchor = seg[0];
+        for (let i = 1; i < seg.length; i++) {
+          const d = haversineMeters(anchor.lat, anchor.lng, seg[i].lat, seg[i].lng);
+          if (d >= MIN_STEP_M) { meters += d; anchor = seg[i]; }
+        }
+      }
+      return meters / 1000;
+    }
+
+    function segmentsToLatLngs(segs) {
+      return segs.filter((s) => s.length >= 2).map((s) => s.map((p) => [p.lat, p.lng]));
+    }
+
     function filterPointsForOsrm(points, minMeters = 15) {
       if (!points || points.length <= 2) return points;
       const filtered = [points[0]];
@@ -677,48 +730,77 @@
           lastKept = points[i];
         }
       }
-      filtered.push(points[points.length - 1]);
+      const last = points[points.length - 1];
+      if (haversineMeters(lastKept.lat, lastKept.lng, last.lat, last.lng) >= 3) filtered.push(last);
       return filtered;
     }
 
     async function fetchOsrmChunk(chunk) {
-      if (chunk.length < 2) return chunk.map((p) => [p.lat, p.lng]);
-      const coords = chunk.map((p) => `${p.lng},${p.lat}`).join(';');
+      const fallback = chunk.map((p) => [p.lat, p.lng]);
+      if (chunk.length < 2) return fallback;
+      const coords = chunk.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
       if (osrmChunkCache.has(coords)) return osrmChunkCache.get(coords);
+      if ((osrmFailedUntil.get(coords) || 0) > Date.now()) return fallback; // no martillar al servidor
 
-      const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
-      try {
-        const res = await fetch(url);
-        if (!res.ok) return chunk.map((p) => [p.lat, p.lng]);
-        const json = await res.json();
-        if (json.code !== 'Ok' || !json.routes || !json.routes[0]) return chunk.map((p) => [p.lat, p.lng]);
-        const path = json.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-        osrmChunkCache.set(coords, path);
-        return path;
-      } catch (e) {
-        return chunk.map((p) => [p.lat, p.lng]);
+      const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&continue_straight=true`;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8000);
+        try {
+          const res = await fetch(url, { signal: ctrl.signal });
+          if (res.status === 429 || res.status >= 500) {
+            await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+            continue;
+          }
+          if (!res.ok) break;
+          const json = await res.json();
+          if (json.code !== 'Ok' || !json.routes || !json.routes[0]) break;
+          const path = json.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+          osrmChunkCache.set(coords, path);
+          return path;
+        } catch (_) { /* timeout o red: reintenta */ }
+        finally { clearTimeout(timer); }
       }
+      osrmFailedUntil.set(coords, Date.now() + 60000); // reintenta recién en 1 min
+      return fallback;
     }
 
-    async function fetchOsrmRoadPath(points) {
-      const simplified = filterPointsForOsrm(points, 15);
-      if (simplified.length < 2) return null;
-      const chunkSize = 25;
-      const merged = [];
-      for (let i = 0; i < simplified.length - 1; i += chunkSize - 1) {
-        const chunk = simplified.slice(i, i + chunkSize);
-        if (chunk.length < 2) break;
-        const segment = await fetchOsrmChunk(chunk);
-        merged.push(...(merged.length > 0 ? segment.slice(1) : segment));
+    async function fetchOsrmRoadPath(segments) {
+      const chunkSize = 25, CONCURRENCY = 3;
+      const jobs = [];
+      const parts = segments.map(() => []);
+      segments.forEach((seg, si) => {
+        if (seg.length < 2) return;
+        const simp = filterPointsForOsrm(seg, 15);
+        for (let i = 0, ci = 0; i < simp.length - 1; i += chunkSize - 1, ci++) {
+          jobs.push({ si, ci, chunk: simp.slice(i, i + chunkSize) });
+        }
+      });
+      let next = 0;
+      const worker = async () => {
+        while (next < jobs.length) {
+          const j = jobs[next++];
+          parts[j.si][j.ci] = await fetchOsrmChunk(j.chunk);
+        }
+      };
+      await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+
+      const lines = [];
+      for (const segParts of parts) {
+        const merged = [];
+        for (const part of segParts) if (part) merged.push(...(merged.length ? part.slice(1) : part));
+        if (merged.length >= 2) lines.push(merged);
       }
-      return merged.length >= 2 ? merged : null;
+      return lines.length ? lines : null;
     }
 
     function scheduleOsrmUpdate(v) {
-      if (!useOsrmSnapping || v.points.length < 2) return;
+      if (!useOsrmSnapping || !v.segments.some((s) => s.length >= 2)) return;
       if (osrmTimers.has(v.deviceId)) clearTimeout(osrmTimers.get(v.deviceId));
       const timer = setTimeout(async () => {
-        const snapped = await fetchOsrmRoadPath(v.points);
+        const token = (v._osrmToken = (v._osrmToken || 0) + 1);
+        const snapped = await fetchOsrmRoadPath(v.segments);
+        if (token !== v._osrmToken) return; // llegó una petición más nueva
         if (snapped && useOsrmSnapping && vehiclesMap.get(v.deviceId) === v) {
           v.snappedCoords = snapped;
           v.polyline.setLatLngs(snapped);
@@ -749,7 +831,11 @@
         plannedStops = (data || []).filter((s) => s.lat !== null && s.lng !== null);
         renderPlannedRoutesOnMap();
       } catch (err) {
-        console.warn('Error cargando rutas_entregas:', err);
+        const msg = err && err.message ? err.message : String(err);
+        const code = err && err.code ? err.code : '';
+        const details = err && err.details ? err.details : '';
+        const hint = err && err.hint ? err.hint : '';
+        console.warn(`Error cargando rutas_entregas: ${msg} | code=${code} | details=${details} | hint=${hint}`);
       }
     }
 
@@ -898,6 +984,130 @@
       return finalName;
     }
 
+    function normalizeEstadoKeyForSummary(raw) {
+      const v = String(raw || 'Pendiente').trim().toLowerCase();
+      if (v === 'total' || v.includes('total') || v.includes('entregado')) return 'total';
+      if (v === 'parcial' || v.includes('parcial') || v.includes('observ')) return 'parcial';
+      if (v.includes('rechaz')) return 'rechazo';
+      return 'pendiente';
+    }
+
+    function calculateRouteWindowForBackup(pts, entregas, fecha) {
+      const deliveryTimes = entregas
+        .map((e) => (e.entregado_at ? Date.parse(e.entregado_at) : NaN))
+        .filter((t) => Number.isFinite(t) && isoDateFormatter.format(new Date(t)) === fecha)
+        .sort((a, b) => a - b);
+
+      const firstDelivery = deliveryTimes.length ? deliveryTimes[0] : null;
+      const lastDelivery = deliveryTimes.length ? deliveryTimes[deliveryTimes.length - 1] : null;
+
+      if (!pts || pts.length === 0) return { startMs: firstDelivery, endMs: lastDelivery };
+
+      let moveStartIdx = -1;
+      for (let i = 1; i < pts.length; i++) {
+        if (haversineMeters(pts[0].lat, pts[0].lng, pts[i].lat, pts[i].lng) >= ROUTE_MOVE_START_M) {
+          moveStartIdx = i - 1;
+          break;
+        }
+      }
+
+      let moveEndIdx = -1;
+      const lastIdx = pts.length - 1;
+      for (let j = lastIdx - 1; j >= 0; j--) {
+        if (haversineMeters(pts[lastIdx].lat, pts[lastIdx].lng, pts[j].lat, pts[j].lng) >= ROUTE_MOVE_START_M) {
+          moveEndIdx = j + 1;
+          break;
+        }
+      }
+
+      const startGps = moveStartIdx !== -1 ? pts[moveStartIdx].t : pts[0].t;
+      const endGps = moveEndIdx !== -1 ? pts[moveEndIdx].t : pts[lastIdx].t;
+
+      const startMs = firstDelivery ? Math.min(startGps, firstDelivery) : startGps;
+      const endMs = lastDelivery ? Math.max(endGps, lastDelivery) : endGps;
+      return { startMs, endMs };
+    }
+
+    function buildMonthlySummaryCsv(entregas, gpsRows) {
+      const groups = new Map();
+      const getGroup = (fecha, deviceId) => {
+        const key = `${fecha}||${deviceId}`;
+        if (!groups.has(key)) groups.set(key, { fecha, deviceId, entregas: [], gps: [] });
+        return groups.get(key);
+      };
+
+      for (const e of entregas) {
+        if (!e.fecha || !e.device_id) continue;
+        getGroup(e.fecha, String(e.device_id).trim()).entregas.push(e);
+      }
+
+      for (const g of gpsRows) {
+        if (!g.device_id || !g.created_at) continue;
+        const lat = Number(g.lat), lng = Number(g.lng), t = Date.parse(g.created_at);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(t)) continue;
+        if (lat === 0 && lng === 0) continue;
+        const fecha = isoDateFormatter.format(new Date(t));
+        getGroup(fecha, String(g.device_id).trim()).gps.push({ lat, lng, t });
+      }
+
+      const rows = [];
+      for (const grp of groups.values()) {
+        grp.gps.sort((a, b) => a.t - b.t);
+        const km = calculateVehicleKm(splitIntoContinuousSegments(grp.gps));
+        const { startMs, endMs } = calculateRouteWindowForBackup(grp.gps, grp.entregas, grp.fecha);
+        const durationMs = (startMs && endMs && endMs >= startMs) ? (endMs - startMs) : 0;
+
+        let conforme = 0, parcial = 0, rechazo = 0, pendiente = 0;
+        for (const e of grp.entregas) {
+          const st = normalizeEstadoKeyForSummary(e.estado);
+          if (st === 'total') conforme++;
+          else if (st === 'parcial') parcial++;
+          else if (st === 'rechazo') rechazo++;
+          else pendiente++;
+        }
+
+        rows.push({
+          fecha: grp.fecha,
+          deviceId: grp.deviceId,
+          choferLabel: formatTruckLabel(grp.deviceId),
+          startMs,
+          endMs,
+          durationMs,
+          km,
+          totalPuntos: grp.entregas.length,
+          conforme,
+          parcial,
+          rechazo,
+          pendiente
+        });
+      }
+
+      rows.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.deviceId.localeCompare(b.deviceId));
+
+      const headers = [
+        'Fecha', 'Camioneta_ID', 'Chofer_Camioneta', 'Hora_Inicio', 'Hora_Termino',
+        'Tiempo_Ruta', 'Kilometros', 'Puntos_Ruta', 'Conformes', 'Parciales', 'Rechazos', 'Pendientes'
+      ];
+      const lines = [headers.join(';')];
+      for (const r of rows) {
+        lines.push([
+          formatDisplayDateFromStr(r.fecha),
+          r.deviceId,
+          r.choferLabel,
+          formatHoraShortMs(r.startMs),
+          formatHoraShortMs(r.endMs),
+          formatDurationShortMs(r.durationMs),
+          r.km.toFixed(2).replace('.', ','),
+          r.totalPuntos,
+          r.conforme,
+          r.parcial,
+          r.rechazo,
+          r.pendiente
+        ].map(csvEscape).join(';'));
+      }
+      return '\uFEFF' + lines.join('\r\n');
+    }
+
     async function fetchAllEntregasForMonth(firstDate, lastDate) {
       const pageSize = 1000; let from = 0; const all = [];
       while (true) {
@@ -919,6 +1129,12 @@
         const { firstDate, lastDate, startISO, endISO } = getMonthRange(ym);
         setCierreStatus(`Descargando respaldo de ${ym}...`);
         const [entregas, gpsRows] = await Promise.all([fetchAllEntregasForMonth(firstDate, lastDate), fetchAllLogsForRange(startISO, endISO)]);
+
+        // 1. Resumen consolidado de rutas, horarios y kilómetros del mes
+        const summaryCsv = buildMonthlySummaryCsv(entregas, gpsRows);
+        downloadBlob(new Blob([summaryCsv], { type: 'text/csv;charset=utf-8;' }), `resumen_rutas_${ym}.csv`);
+
+        // 2. Detalle completo de entregas
         const entHeaders = ['fecha','device_id','orden','nombre_cliente','rut','documento','direccion','estado','nota','entregado_at','lat','lng','fotos_urls'];
         const entLines = [entHeaders.join(';')];
         const photoTasks = [];
@@ -933,10 +1149,12 @@
         }
         downloadBlob(new Blob(['\uFEFF' + entLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `rutas_entregas_${ym}.csv`);
 
+        // 3. Puntos GPS crudos
         const gpsLines = [['device_id','fecha','hora','speed','battery','lat','lng'].join(';')];
         for (const p of gpsRows) gpsLines.push([p.device_id, formatDate(p.created_at), formatTime(p.created_at), Math.round(p.speed ?? 0), p.battery ?? '', p.lat, p.lng].map(csvEscape).join(';'));
         downloadBlob(new Blob(['\uFEFF' + gpsLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), `gps_logs_${ym}.csv`);
 
+        // 4. ZIP de cedibles renombrados
         let downloadedPhotos = 0;
         if (photoTasks.length > 0 && typeof JSZip === 'function') {
           const zip = new JSZip();
@@ -962,7 +1180,7 @@
 
         lastBackupMonth = ym;
         btnLimpiarMesSupabase.disabled = false;
-        setCierreStatus(`✅ Respaldo de ${ym} listo (${entregas.length} entregas, ${gpsRows.length} GPS, ${downloadedPhotos} fotos).`, 'ok');
+        setCierreStatus(`✅ Respaldo de ${ym} listo (Resumen Km + ${entregas.length} entregas + ${gpsRows.length} GPS + ${downloadedPhotos} fotos).`, 'ok');
       } catch (err) {
         setCierreStatus(`Error: ${err.message}`, 'error');
       } finally { btnDescargarRespaldoMes.disabled = false; }
@@ -1034,7 +1252,7 @@
       const c = document.getElementById('toastContainer');
       const div = document.createElement('div');
       div.className = 'toast-alerta' + (tipo === 'obs' ? ' obs' : tipo === 'error' ? ' error' : '');
-      div.innerHTML = `<div class="toast-alerta-header"><strong>${escapeHtml(titulo)}</strong><button type="button" class="toast-alerta-close">&times;</button></div><div>${escapeHtml(detalle)}</div>`;
+      div.innerHTML = `<div class="toast-alerta-header"><strong>${escapeHtml(titulo)}</strong><button type="button" class="toast-alerta-close">×</button></div><div>${escapeHtml(detalle)}</div>`;
       div.querySelector('.toast-alerta-close').addEventListener('click', () => div.remove());
       c.appendChild(div);
       setTimeout(() => { if (div.parentNode) div.remove(); }, 8000);
@@ -1085,7 +1303,7 @@
     function getOrCreateVehicle(deviceId) {
       if (vehiclesMap.has(deviceId)) return vehiclesMap.get(deviceId);
       const color = FLEET_PALETTE[vehiclesMap.size % FLEET_PALETTE.length];
-      const v = { deviceId, color, points: [], pointIds: new Set(), stops: [], snappedCoords: null, polyline: L.polyline([], { color, weight: 4.5, opacity: 0.9 }).addTo(map), marker: null };
+      const v = { deviceId, color, points: [], pointIds: new Set(), stops: [], segments: [], km: 0, snappedCoords: null, polyline: L.polyline([], { color, weight: 4.5, opacity: 0.9 }).addTo(map), marker: null };
       vehiclesMap.set(deviceId, v);
       return v;
     }
@@ -1095,18 +1313,21 @@
       for (const r of rows) {
         if (!r || !r.device_id) continue;
         const lat = Number(r.lat), lng = Number(r.lng);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const t = Date.parse(r.created_at);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(t)) continue;
         const v = getOrCreateVehicle(String(r.device_id).trim());
         if (r.id != null && v.pointIds.has(r.id)) continue;
         if (r.id != null) v.pointIds.add(r.id);
-        v.points.push({ id: r.id, device_id: v.deviceId, lat, lng, speed: Number(r.speed ?? 0), battery: r.battery != null ? Number(r.battery) : null, created_at: r.created_at });
+        v.points.push({ id: r.id, device_id: v.deviceId, lat, lng, t, speed: Number(r.speed ?? 0), battery: r.battery != null ? Number(r.battery) : null, created_at: r.created_at });
         touched.add(v.deviceId);
       }
       if (touched.size === 0) return;
       for (const id of touched) {
         const v = vehiclesMap.get(id);
-        v.points.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        v.points.sort((a, b) => a.t - b.t);
         v.stops = detectStopsForVehicle(v.deviceId, v.color, v.points);
+        v.segments = splitIntoContinuousSegments(v.points);
+        v.km = calculateVehicleKm(v.segments);
         updateVehicleOnMap(v, true);
       }
       if (isRealtime && selectedDeviceId && touched.has(selectedDeviceId)) {
@@ -1119,7 +1340,7 @@
     }
 
     function updateVehicleOnMap(v, triggerOsrm = false) {
-      const coords = (useOsrmSnapping && v.snappedCoords) ? v.snappedCoords : v.points.map((p) => [p.lat, p.lng]);
+      const coords = (useOsrmSnapping && v.snappedCoords) ? v.snappedCoords : segmentsToLatLngs(v.segments);
       v.polyline.setLatLngs(coords);
       if (triggerOsrm && useOsrmSnapping) scheduleOsrmUpdate(v);
 
@@ -1129,7 +1350,7 @@
         const l = v.points[v.points.length - 1];
         const sinSenal = isNoSignal(l.created_at);
         const estadoTxt = sinSenal ? 'Sin señal (>3 min)' : (Math.round(l.speed) > 2 ? 'En movimiento' : 'Detenido');
-        const html = `<div style="font-size:12px;"><strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong><br/>Estado: ${estadoTxt}<br/>Vel: ${sinSenal ? 0 : Math.round(l.speed)} km/h<br/>Bat: ${l.battery != null ? Math.round(l.battery)+'%' : 'N/D'}<br/>Hora: ${formatTime(l.created_at)}</div>`;
+        const html = `<div style="font-size:12px;"><strong style="color:${v.color};">${escapeHtml(v.deviceId)}</strong><br/>Estado: ${estadoTxt}<br/>Vel: ${sinSenal ? 0 : Math.round(l.speed)} km/h<br/>Bat: ${l.battery != null ? Math.round(l.battery)+'%' : 'N/D'}<br/>Km: ${(v.km || 0).toFixed(1)}<br/>Hora: ${formatTime(l.created_at)}</div>`;
         if (!v.marker) {
           v.marker = L.marker([l.lat, l.lng], { icon: createTruckIcon(v.deviceId, v.color) }).addTo(map).bindPopup(html);
           v.marker.on('click', () => selectVehicle(v.deviceId, false));
@@ -1189,7 +1410,7 @@
           btn.type = 'button';
           btn.className = `fleet-card${selectedDeviceId === v.deviceId ? ' active' : ''}`;
           if (selectedDeviceId === v.deviceId) btn.style.borderColor = v.color;
-          btn.innerHTML = `<div class="fleet-card-top"><div class="fleet-id-wrap"><span class="fleet-color-dot" style="background:${v.color};"></span><span>${escapeHtml(v.deviceId)}</span></div><span class="motion-pill ${pillClass}">${pillLabel}</span></div><div class="fleet-card-stats"><span>Vel: <strong>${sp} km/h</strong></span><span>Bat: <strong>${l && l.battery!=null ? Math.round(l.battery)+'%' : 'N/D'}</strong></span><span>Pts: <strong>${v.points.length}</strong></span></div>`;
+          btn.innerHTML = `<div class="fleet-card-top"><div class="fleet-id-wrap"><span class="fleet-color-dot" style="background:${v.color};"></span><span>${escapeHtml(v.deviceId)}</span></div><span class="motion-pill ${pillClass}">${pillLabel}</span></div><div class="fleet-card-stats"><span>Vel: <strong>${sp} km/h</strong></span><span>Bat: <strong>${l && l.battery!=null ? Math.round(l.battery)+'%' : 'N/D'}</strong></span><span>Pts: <strong>${v.points.length}</strong></span><span>Km: <strong>${(v.km || 0).toFixed(1)}</strong></span></div>`;
           btn.addEventListener('click', () => selectVehicle(v.deviceId, true));
           fleetList.appendChild(btn);
         });
@@ -1212,13 +1433,14 @@
         document.getElementById('metricBattery').textContent = batt !== null ? batt : '--';
         applyBatteryBarStyle(batteryFill, batt);
         document.getElementById('metricCount').textContent = v.points.length;
-        document.getElementById('metricCountSub').textContent = `Puntos de ${v.deviceId}`;
+        document.getElementById('metricCountSub').textContent = `${(v.km || 0).toFixed(1)} km recorridos`;
       } else {
         focusEl.innerHTML = `Flota: <strong style="color:#38bdf8;">${vehiclesMap.size}</strong>`;
         document.getElementById('selectedDevicePill').textContent = `Toda la flota (${vehiclesMap.size})`;
-        let tot = 0, last = null;
+        let tot = 0, totKm = 0, last = null;
         for (const v of vehiclesMap.values()) {
           tot += v.points.length;
+          totKm += (v.km || 0);
           if (v.points.length > 0) {
             const p = v.points[v.points.length - 1];
             if (!last || new Date(p.created_at) > new Date(last.created_at)) last = p;
@@ -1237,7 +1459,7 @@
         document.getElementById('metricBattery').textContent = batt !== null ? batt : '--';
         applyBatteryBarStyle(batteryFill, batt);
         document.getElementById('metricCount').textContent = tot;
-        document.getElementById('metricCountSub').textContent = 'Registros GPS';
+        document.getElementById('metricCountSub').textContent = `${totKm.toFixed(1)} km en total`;
       }
 
       const stopsList = document.getElementById('stopsList');
@@ -1245,7 +1467,7 @@
       const stops = (selectedDeviceId && vehiclesMap.has(selectedDeviceId) ? vehiclesMap.get(selectedDeviceId).stops : Array.from(vehiclesMap.values()).flatMap((v) => v.stops))
         .sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
       document.getElementById('stopsCountBadge').textContent = stops.length;
-      if (stops.length === 0) { stopsList.innerHTML = `<div class="empty-state">Sin detenciones (&lt;40 m, &gt;3 min).</div>`; }
+      if (stops.length === 0) { stopsList.innerHTML = `<div class="empty-state">Sin detenciones (<40 m, >3 min).</div>`; }
       else {
         stopsList.innerHTML = '';
         stops.forEach((s) => {

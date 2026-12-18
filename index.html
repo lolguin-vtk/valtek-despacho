@@ -121,35 +121,158 @@
       color: var(--muted);
       line-height: 1.4;
     }
+
+    /* Bloqueo por token */
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 22px;
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+    .gate-card.open { display: flex; }
+    .gate-card h2 { font-size: 20px; font-weight: 800; }
+    .gate-card p { font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+    .gate-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 11px;
+      font-size: 14px;
+      outline: none;
+    }
+    .gate-input:focus { border-color: var(--blue); }
+    .gate-btn {
+      width: 100%;
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 11px;
+      padding: 12px 16px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gate-error {
+      font-size: 13px;
+      color: #fca5a5;
+      display: none;
+    }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <img src="https://valtek.cl/wp-content/uploads/2026/01/Valtek-0.png" alt="Logo Valtek" class="logo" />
-      <h1>Centro de Control de Despacho</h1>
-      <p>Monitoreo GPS, reportes de cedibles y respaldo masivo</p>
+    <div class="gate-card" id="gateCard">
+      <h2>Acceso restringido</h2>
+      <p>Ingresa tu enlace con <code>?k=...</code> o escribe la clave de administración para abrir el panel.</p>
+      <input type="password" id="gateTokenInput" class="gate-input" placeholder="Token de acceso" autocomplete="off" />
+      <div class="gate-error" id="gateError">Token inválido.</div>
+      <button type="button" class="gate-btn" id="gateSubmitBtn">Desbloquear panel</button>
     </div>
 
-    <div class="grid">
-      <a href="seguimiento.html" class="card-btn blue">
-        <div class="icon">📍</div>
-        <h2>Seguimiento en Vivo</h2>
-        <span>Mapa GPS y estado actual de los camiones en ruta.</span>
-      </a>
+    <div id="panelContent" class="hidden">
+      <div class="header">
+        <img src="https://valtek.cl/wp-content/uploads/2026/01/Valtek-0.png" alt="Logo Valtek" class="logo" />
+        <h1>Centro de Control de Despacho</h1>
+        <p>Monitoreo GPS, reportes de cedibles y respaldo masivo</p>
+      </div>
 
-      <a href="reporte.html" class="card-btn green">
-        <div class="icon">📄</div>
-        <h2>Reporte Cedibles</h2>
-        <span>Ver entregas, observaciones, fotos y generar PDF.</span>
-      </a>
+      <div class="grid">
+        <a href="seguimiento.html" class="card-btn blue" data-nav="seguimiento.html">
+          <div class="icon">📍</div>
+          <h2>Seguimiento en Vivo</h2>
+          <span>Mapa GPS y estado actual de los camiones en ruta.</span>
+        </a>
 
-      <a href="descarga.html" class="card-btn amber">
-        <div class="icon">📦</div>
-        <h2>Descarga Masiva</h2>
-        <span>Exportar Excel o ZIP con fotos por rango de fechas.</span>
-      </a>
+        <a href="reporte.html" class="card-btn green" data-nav="reporte.html">
+          <div class="icon">📄</div>
+          <h2>Reporte Cedibles</h2>
+          <span>Ver entregas, observaciones, fotos y generar PDF.</span>
+        </a>
+
+        <a href="descarga.html" class="card-btn amber" data-nav="descarga.html">
+          <div class="icon">📦</div>
+          <h2>Descarga Masiva</h2>
+          <span>Exportar Excel o ZIP con fotos por rango de fechas.</span>
+        </a>
+      </div>
     </div>
   </div>
+
+  <script>
+    const EXPECTED_ADMIN_TOKEN = 'vtk_adm_9xK4mP2vR7nL8qT1';
+    const STORAGE_KEY_ADMIN_TOKEN = 'valtek_admin_access_token';
+
+    const gateCard = document.getElementById('gateCard');
+    const gateTokenInput = document.getElementById('gateTokenInput');
+    const gateError = document.getElementById('gateError');
+    const gateSubmitBtn = document.getElementById('gateSubmitBtn');
+    const panelContent = document.getElementById('panelContent');
+
+    function propagateTokenToLinks(token) {
+      document.querySelectorAll('a[data-nav]').forEach((a) => {
+        const base = a.getAttribute('data-nav');
+        a.href = `${base}?k=${encodeURIComponent(token)}`;
+      });
+    }
+
+    function unlockPanel(token) {
+      localStorage.setItem(STORAGE_KEY_ADMIN_TOKEN, token);
+      propagateTokenToLinks(token);
+      gateCard.classList.remove('open');
+      panelContent.classList.remove('hidden');
+    }
+
+    function checkAccess() {
+      const url = new URL(window.location.href);
+      const paramToken = (url.searchParams.get('k') || '').trim();
+
+      if (paramToken) {
+        url.searchParams.delete('k');
+        window.history.replaceState({}, '', url.toString());
+        if (paramToken === EXPECTED_ADMIN_TOKEN) {
+          unlockPanel(paramToken);
+          return;
+        }
+        localStorage.removeItem(STORAGE_KEY_ADMIN_TOKEN);
+      } else {
+        const saved = (localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '').trim();
+        if (saved === EXPECTED_ADMIN_TOKEN) {
+          unlockPanel(saved);
+          return;
+        }
+      }
+
+      panelContent.classList.add('hidden');
+      gateCard.classList.add('open');
+      gateError.style.display = paramToken ? 'block' : 'none';
+    }
+
+    gateSubmitBtn.addEventListener('click', () => {
+      const val = gateTokenInput.value.trim();
+      if (val === EXPECTED_ADMIN_TOKEN) {
+        gateError.style.display = 'none';
+        unlockPanel(val);
+      } else {
+        gateError.style.display = 'block';
+        gateTokenInput.focus();
+      }
+    });
+
+    gateTokenInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') gateSubmitBtn.click();
+    });
+
+    checkAccess();
+  </script>
 </body>
 </html>

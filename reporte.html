@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Reporte de Entregas y Cedibles — Valtek</title>
+  <title>Reporte de Ruta, Kilometraje y Cedibles — Valtek</title>
+  <script src="auth-gate.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -30,7 +31,7 @@
     }
 
     .container {
-      max-width: 960px;
+      max-width: 1020px;
       margin: 0 auto;
     }
 
@@ -66,7 +67,7 @@
 
     .control-group.grow {
       flex: 1;
-      min-width: 200px;
+      min-width: 180px;
     }
 
     .control-group label {
@@ -82,7 +83,7 @@
       color: var(--text);
       padding: 9px 12px;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       color-scheme: dark;
       outline: none;
@@ -92,24 +93,55 @@
       border-color: var(--blue);
     }
 
+    .controls-row-2 {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .toggle-details {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-left: auto;
+    }
+
     .btn {
       border: none;
       border-radius: 10px;
-      padding: 10px 18px;
-      font-size: 14px;
+      padding: 10px 16px;
+      font-size: 13.5px;
       font-weight: 700;
       cursor: pointer;
       color: #fff;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
 
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-blue { background: var(--blue); }
-    .btn-green { background: var(--green); margin-left: auto; }
-    .btn:active { transform: scale(0.98); }
+    .btn-amber { background: var(--amber); }
+    .btn-green { background: var(--green); }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
 
-    /* Hoja de reporte */
+    /* Hoja de reporte imprimible */
     .report-sheet {
       background: #ffffff;
       color: #0f172a;
@@ -169,11 +201,97 @@
       color: #334155;
       border: 1px solid #cbd5e1;
     }
+    .pill.km { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
     .pill.total { background: #dcfce7; color: #166534; border-color: #86efac; }
     .pill.parcial { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
     .pill.rechazo { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
 
+    /* Bloques de Tabla Resumen */
+    .summary-section {
+      margin-bottom: 24px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .section-heading {
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #1e293b;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .section-subnote {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: none;
+      letter-spacing: normal;
+    }
+
+    .summary-table-wrap {
+      overflow-x: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    table.summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    table.summary-table th,
+    table.summary-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    table.summary-table th {
+      background: #f8fafc;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    table.summary-table td.num,
+    table.summary-table th.num {
+      text-align: center;
+    }
+
+    table.summary-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.summary-table tfoot td {
+      background: #f1f5f9;
+      font-weight: 800;
+      color: #0f172a;
+      border-top: 2px solid #cbd5e1;
+    }
+
+    .num-ok { color: #166534; font-weight: 800; }
+    .num-warn { color: #b45309; font-weight: 800; }
+    .num-err { color: #b91c1c; font-weight: 800; }
+    .num-pend { color: #475569; font-weight: 700; }
+    .km-tag { color: #1d4ed8; font-weight: 800; }
+
     /* Tarjeta de cada entrega */
+    .deliveries-divider {
+      border-top: 2px solid #e2e8f0;
+      padding-top: 18px;
+      margin-top: 8px;
+    }
+
     .delivery-item {
       border: 1px solid #cbd5e1;
       border-radius: 12px;
@@ -192,7 +310,7 @@
     }
 
     .delivery-name {
-      font-size: 17px;
+      font-size: 16.5px;
       font-weight: 800;
       color: #0f172a;
     }
@@ -205,7 +323,7 @@
     }
 
     .badge {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
       padding: 4px 11px;
       border-radius: 999px;
@@ -222,7 +340,7 @@
       background: #f8fafc;
       border-left: 4px solid #64748b;
       padding: 9px 12px;
-      font-size: 13.5px;
+      font-size: 13px;
       color: #1e293b;
       border-radius: 0 8px 8px 0;
       margin-bottom: 12px;
@@ -248,37 +366,22 @@
       border-radius: 8px;
       border: 1px solid #cbd5e1;
       display: block;
-      transition: opacity 0.15s ease, border-color 0.15s ease;
-    }
-
-    .photos-row a:hover img {
-      opacity: 0.85;
-      border-color: #2563eb;
     }
 
     .empty-msg {
       text-align: center;
       color: #64748b;
-      padding: 40px 16px;
-      font-size: 15px;
+      padding: 32px 16px;
+      font-size: 14.5px;
     }
 
+    .hidden { display: none !important; }
+
     @media print {
-      body {
-        background: #ffffff;
-        padding: 0;
-      }
-      .topbar-nav, .controls {
-        display: none !important;
-      }
-      .container {
-        max-width: 100%;
-      }
-      .report-sheet {
-        box-shadow: none;
-        padding: 0;
-        border-radius: 0;
-      }
+      body { background: #ffffff; padding: 0; }
+      .topbar-nav, .controls { display: none !important; }
+      .container { max-width: 100%; }
+      .report-sheet { box-shadow: none; padding: 0; border-radius: 0; }
     }
   </style>
 </head>
@@ -291,8 +394,12 @@
     <!-- CONTROLES -->
     <div class="controls">
       <div class="control-group">
-        <label for="dateInput">Fecha</label>
-        <input type="date" id="dateInput" />
+        <label for="dateFrom">Desde</label>
+        <input type="date" id="dateFrom" />
+      </div>
+      <div class="control-group">
+        <label for="dateTo">Hasta</label>
+        <input type="date" id="dateTo" />
       </div>
       <div class="control-group">
         <label for="truckFilter">Camioneta</label>
@@ -305,28 +412,48 @@
         </select>
       </div>
       <div class="control-group grow">
-        <label for="searchInput">Buscar (Doc / RUT / Cliente)</label>
+        <label for="searchInput">Buscar entrega (Doc / RUT / Cliente)</label>
         <input type="search" id="searchInput" placeholder="Ej. 45821, 76.123..." />
       </div>
-      <button class="btn btn-blue" id="btnLoad">Buscar</button>
-      <button class="btn btn-green" id="btnPrint">Descargar PDF</button>
+
+      <div class="controls-row-2">
+        <label class="toggle-details">
+          <input type="checkbox" id="chkShowDeliveries" checked />
+          Mostrar detalle de entregas y fotos abajo
+        </label>
+
+        <div class="btn-group">
+          <button class="btn btn-blue" id="btnLoad" type="button">Buscar</button>
+          <button class="btn btn-amber" id="btnExportSummary" type="button" disabled>Excel Resumen</button>
+          <button class="btn btn-green" id="btnPrint" type="button">Descargar PDF</button>
+        </div>
+      </div>
     </div>
 
-    <!-- REPORTE IMPRIMIBLE -->
+    <!-- HOJA DE REPORTE -->
     <div class="report-sheet" id="reportSheet">
       <div class="report-header">
         <div class="report-brand">
           <img src="https://valtek.cl/wp-content/uploads/2026/01/Valtek-0.png" alt="Valtek" class="report-logo" />
           <div>
-            <div class="report-title">Reporte de Entregas y Cedibles</div>
+            <div class="report-title">Resumen de Ruta, Kilometraje y Entregas</div>
             <div class="report-meta" id="reportMeta">Cargando...</div>
           </div>
         </div>
         <div class="summary-pills" id="summaryPills"></div>
       </div>
 
-      <div id="reportBody">
-        <div class="empty-msg">Selecciona una fecha y haz clic en "Buscar".</div>
+      <!-- RESUMEN EJECUTIVO DE RUTA Y KM -->
+      <div id="summaryContainer" class="summary-section"></div>
+
+      <!-- DETALLE DE ENTREGAS Y CEDIBLES -->
+      <div id="deliveriesSection" class="deliveries-divider">
+        <div class="section-heading">
+          <span>Detalle de Puntos de Entrega y Cedibles</span>
+        </div>
+        <div id="reportBody">
+          <div class="empty-msg">Cargando datos...</div>
+        </div>
       </div>
     </div>
   </div>
@@ -336,32 +463,194 @@
     const SUPABASE_KEY = 'sb_publishable_mfpTOqT1U9d3t4SVIx9_Eg_ppWivqoR';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const dateInput = document.getElementById('dateInput');
+    const DRIVER_NAMES = {
+      'camioneta-1': 'Sebastián (camioneta-1)',
+      'camioneta-2': 'Ricardo (camioneta-2)',
+      'camioneta-3': 'Alonso (camioneta-3)'
+    };
+
+    // Mismas constantes de seguimiento.html para que los km coincidan
+    const NO_SIGNAL_THRESHOLD_MS = 3 * 60 * 1000;
+    const PARKED_RADIUS_M = 50;
+    const MIN_STEP_M = 10;
+    const ROUTE_MOVE_START_M = 30;
+
+    const dateFrom = document.getElementById('dateFrom');
+    const dateTo = document.getElementById('dateTo');
     const truckFilter = document.getElementById('truckFilter');
     const searchInput = document.getElementById('searchInput');
+    const chkShowDeliveries = document.getElementById('chkShowDeliveries');
+    const btnLoad = document.getElementById('btnLoad');
+    const btnExportSummary = document.getElementById('btnExportSummary');
+    const btnPrint = document.getElementById('btnPrint');
+
     const reportMeta = document.getElementById('reportMeta');
     const summaryPills = document.getElementById('summaryPills');
+    const summaryContainer = document.getElementById('summaryContainer');
+    const deliveriesSection = document.getElementById('deliveriesSection');
     const reportBody = document.getElementById('reportBody');
 
-    let loadedRows = [];
-
-    dateInput.value = new Intl.DateTimeFormat('en-CA', {
+    const isoDateFormatter = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/Santiago',
       year: 'numeric', month: '2-digit', day: '2-digit'
-    }).format(new Date());
+    });
+
+    const chileTimeFormatter = new Intl.DateTimeFormat('es-CL', {
+      timeZone: 'America/Santiago',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+
+    const todayStr = isoDateFormatter.format(new Date());
+    dateFrom.value = todayStr;
+    dateTo.value = todayStr;
+
+    let loadedEntregas = [];
+    let dailySummaryRows = [];
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
+    }
+
+    function formatTruckLabel(deviceId) {
+      return DRIVER_NAMES[deviceId] || deviceId || 'Sin asignar';
+    }
+
+    function formatDisplayDate(ymd) {
+      if (!ymd || !ymd.includes('-')) return ymd || '—';
+      const [y, m, d] = ymd.split('-');
+      return `${d}-${m}-${y}`;
+    }
+
+    function formatHoraMs(ms) {
+      if (!ms || !Number.isFinite(ms)) return '—';
+      return chileTimeFormatter.format(new Date(ms));
+    }
+
+    function formatHoraIso(iso) {
+      if (!iso) return '—';
+      const t = Date.parse(iso);
+      return Number.isFinite(t) ? formatHoraMs(t) : '—';
+    }
+
+    function formatDurationMs(ms) {
+      if (!ms || !Number.isFinite(ms) || ms <= 0) return '—';
+      const totalMin = Math.round(ms / 60000);
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+    }
+
+    function getChileTimestampISO(dateStr, hour, minute, second, ms) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const utcTarget = Date.UTC(y, m - 1, d, hour, minute, second, ms);
+      let ts = utcTarget + 3 * 3600 * 1000;
+      const partsFmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+      for (let i = 0; i < 2; i++) {
+        const parts = {};
+        for (const p of partsFmt.formatToParts(new Date(ts))) parts[p.type] = p.value;
+        const h = parts.hour === '24' ? 0 : Number(parts.hour);
+        const wall = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), h, Number(parts.minute), Number(parts.second), ms);
+        ts += (utcTarget - wall);
+      }
+      return new Date(ts).toISOString();
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const r = (deg) => (deg * Math.PI) / 180;
+      const dLat = r(lat2 - lat1);
+      const dLng = r(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function splitIntoContinuousSegments(points) {
+      if (!points || points.length === 0) return [];
+      const segs = [[points[0]]];
+      for (let i = 1; i < points.length; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        const lost = (curr.t - prev.t) > NO_SIGNAL_THRESHOLD_MS &&
+                     haversineMeters(prev.lat, prev.lng, curr.lat, curr.lng) > PARKED_RADIUS_M;
+        if (lost) segs.push([curr]);
+        else segs[segs.length - 1].push(curr);
+      }
+      return segs;
+    }
+
+    function calculateVehicleKm(points) {
+      const segments = splitIntoContinuousSegments(points);
+      let meters = 0;
+      for (const seg of segments) {
+        let anchor = seg[0];
+        for (let i = 1; i < seg.length; i++) {
+          const d = haversineMeters(anchor.lat, anchor.lng, seg[i].lat, seg[i].lng);
+          if (d >= MIN_STEP_M) {
+            meters += d;
+            anchor = seg[i];
+          }
+        }
+      }
+      return meters / 1000;
+    }
+
+    function calculateRouteWindow(pts, entregas, fecha) {
+      const deliveryTimes = entregas
+        .map((e) => (e.entregado_at ? Date.parse(e.entregado_at) : NaN))
+        .filter((t) => Number.isFinite(t) && isoDateFormatter.format(new Date(t)) === fecha)
+        .sort((a, b) => a - b);
+
+      const firstDelivery = deliveryTimes.length ? deliveryTimes[0] : null;
+      const lastDelivery = deliveryTimes.length ? deliveryTimes[deliveryTimes.length - 1] : null;
+
+      if (!pts || pts.length === 0) {
+        return { startMs: firstDelivery, endMs: lastDelivery };
+      }
+
+      let moveStartIdx = -1;
+      for (let i = 1; i < pts.length; i++) {
+        if (haversineMeters(pts[0].lat, pts[0].lng, pts[i].lat, pts[i].lng) >= ROUTE_MOVE_START_M) {
+          moveStartIdx = i - 1;
+          break;
+        }
+      }
+
+      let moveEndIdx = -1;
+      const lastIdx = pts.length - 1;
+      for (let j = lastIdx - 1; j >= 0; j--) {
+        if (haversineMeters(pts[lastIdx].lat, pts[lastIdx].lng, pts[j].lat, pts[j].lng) >= ROUTE_MOVE_START_M) {
+          moveEndIdx = j + 1;
+          break;
+        }
+      }
+
+      const startGps = moveStartIdx !== -1 ? pts[moveStartIdx].t : pts[0].t;
+      const endGps = moveEndIdx !== -1 ? pts[moveEndIdx].t : pts[lastIdx].t;
+
+      const startMs = firstDelivery ? Math.min(startGps, firstDelivery) : startGps;
+      const endMs = lastDelivery ? Math.max(endGps, lastDelivery) : endGps;
+      return { startMs, endMs };
+    }
 
     function normalizeEstado(raw) {
       const v = String(raw || 'Pendiente').trim().toLowerCase();
       if (v === 'total' || v.includes('total') || v.includes('entregado')) {
-        return { label: 'Total', cls: 'badge-total' };
+        return { key: 'total', label: 'Conforme', cls: 'badge-total' };
       }
       if (v === 'parcial' || v.includes('parcial') || v.includes('observ')) {
-        return { label: 'Parcial', cls: 'badge-parcial' };
+        return { key: 'parcial', label: 'Parcial', cls: 'badge-parcial' };
       }
       if (v.includes('rechaz')) {
-        return { label: 'Rechazo', cls: 'badge-rechazo' };
+        return { key: 'rechazo', label: 'Rechazo', cls: 'badge-rechazo' };
       }
-      return { label: 'Pendiente', cls: 'badge-pendiente' };
+      return { key: 'pendiente', label: 'Pendiente', cls: 'badge-pendiente' };
     }
 
     function parseFotosUrls(raw) {
@@ -377,72 +666,355 @@
       return [];
     }
 
-    function formatHora(iso) {
-      if (!iso) return '—';
-      return new Date(iso).toLocaleTimeString('es-CL', {
-        timeZone: 'America/Santiago',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      });
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function ensureTruckOptions(rows) {
+    function ensureTruckOptions(deviceIds) {
       const currentVal = truckFilter.value;
       const existing = new Set(Array.from(truckFilter.options).map((o) => o.value));
-      for (const r of rows) {
-        if (r.device_id && !existing.has(r.device_id)) {
+      for (const id of deviceIds) {
+        if (id && !existing.has(id)) {
           const opt = document.createElement('option');
-          opt.value = r.device_id;
-          opt.textContent = r.device_id;
+          opt.value = id;
+          opt.textContent = formatTruckLabel(id);
           truckFilter.appendChild(opt);
-          existing.add(r.device_id);
+          existing.add(id);
         }
       }
       truckFilter.value = currentVal;
     }
 
-    function renderRows() {
-      const fecha = dateInput.value;
-      const truck = truckFilter.value;
-      const q = searchInput.value.trim().toLowerCase();
+    async function fetchEntregasRange(fromDate, toDate, truck) {
+      const pageSize = 1000;
+      let offset = 0;
+      const all = [];
+      while (true) {
+        let q = db
+          .from('rutas_entregas')
+          .select('*')
+          .gte('fecha', fromDate)
+          .lte('fecha', toDate)
+          .order('fecha', { ascending: true })
+          .order('device_id', { ascending: true })
+          .order('orden', { ascending: true })
+          .range(offset, offset + pageSize - 1);
 
-      const filtered = loadedRows.filter((r) => {
-        if (!q) return true;
-        const haystack = `${r.nombre_cliente || ''} ${r.documento || ''} ${r.rut || ''} ${r.direccion || ''}`.toLowerCase();
-        return haystack.includes(q);
-      });
+        if (truck !== 'ALL') q = q.eq('device_id', truck);
+        const { data, error } = await q;
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        all.push(...data);
+        if (data.length < pageSize) break;
+        offset += pageSize;
+      }
+      return all;
+    }
 
-      reportMeta.textContent = `Fecha: ${fecha} • Vehículo: ${truck === 'ALL' ? 'Todos' : truck}${q ? ` • Filtro: "${q}"` : ''}`;
+    async function fetchGpsRange(fromDate, toDate, truck) {
+      const startISO = getChileTimestampISO(fromDate, 0, 0, 0, 0);
+      const endISO = getChileTimestampISO(toDate, 23, 59, 59, 999);
+      const pageSize = 1000;
+      let offset = 0;
+      const all = [];
+      while (true) {
+        let q = db
+          .from('gps_logs')
+          .select('device_id, lat, lng, created_at')
+          .gte('created_at', startISO)
+          .lte('created_at', endISO)
+          .order('created_at', { ascending: true })
+          .range(offset, offset + pageSize - 1);
 
-      const total = filtered.length;
-      const countTotal = filtered.filter((r) => normalizeEstado(r.estado).label === 'Total').length;
-      const countParcial = filtered.filter((r) => normalizeEstado(r.estado).label === 'Parcial').length;
-      const countRechazo = filtered.filter((r) => normalizeEstado(r.estado).label === 'Rechazo').length;
-      const countPend = total - countTotal - countParcial - countRechazo;
+        if (truck !== 'ALL') q = q.eq('device_id', truck);
+        const { data, error } = await q;
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        all.push(...data);
+        if (data.length < pageSize) break;
+        offset += pageSize;
+      }
+      return all;
+    }
 
-      summaryPills.innerHTML = `
-        <span class="pill">Total ruta: ${total}</span>
-        <span class="pill total">Total: ${countTotal}</span>
-        <span class="pill parcial">Parcial: ${countParcial}</span>
-        <span class="pill rechazo">Rechazo: ${countRechazo}</span>
-        ${countPend > 0 ? `<span class="pill">Pendiente: ${countPend}</span>` : ''}
-      `;
+    function buildDailySummaries(entregas, gpsRows) {
+      const groups = new Map();
 
-      if (!total) {
-        reportBody.innerHTML = '<div class="empty-msg">No hay entregas que coincidan con los filtros seleccionados.</div>';
+      const getGroup = (fecha, deviceId) => {
+        const key = `${fecha}||${deviceId}`;
+        if (!groups.has(key)) {
+          groups.set(key, { fecha, deviceId, entregas: [], gps: [] });
+        }
+        return groups.get(key);
+      };
+
+      for (const e of entregas) {
+        if (!e.fecha || !e.device_id) continue;
+        getGroup(e.fecha, String(e.device_id).trim()).entregas.push(e);
+      }
+
+      for (const g of gpsRows) {
+        if (!g.device_id || !g.created_at) continue;
+        const lat = Number(g.lat);
+        const lng = Number(g.lng);
+        const t = Date.parse(g.created_at);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(t)) continue;
+        if (lat === 0 && lng === 0) continue;
+        const fecha = isoDateFormatter.format(new Date(t));
+        getGroup(fecha, String(g.device_id).trim()).gps.push({ lat, lng, t });
+      }
+
+      const rows = [];
+      for (const grp of groups.values()) {
+        grp.gps.sort((a, b) => a.t - b.t);
+        const km = calculateVehicleKm(grp.gps);
+        const { startMs, endMs } = calculateRouteWindow(grp.gps, grp.entregas, grp.fecha);
+        const durationMs = (startMs && endMs && endMs >= startMs) ? (endMs - startMs) : 0;
+
+        let conforme = 0, parcial = 0, rechazo = 0, pendiente = 0;
+        for (const e of grp.entregas) {
+          const st = normalizeEstado(e.estado).key;
+          if (st === 'total') conforme++;
+          else if (st === 'parcial') parcial++;
+          else if (st === 'rechazo') rechazo++;
+          else pendiente++;
+        }
+
+        rows.push({
+          fecha: grp.fecha,
+          deviceId: grp.deviceId,
+          choferLabel: formatTruckLabel(grp.deviceId),
+          startMs,
+          endMs,
+          durationMs,
+          km,
+          gpsCount: grp.gps.length,
+          totalPuntos: grp.entregas.length,
+          conforme,
+          parcial,
+          rechazo,
+          pendiente
+        });
+      }
+
+      rows.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.deviceId.localeCompare(b.deviceId));
+      return rows;
+    }
+
+    function renderSummaryTables() {
+      const from = dateFrom.value;
+      const to = dateTo.value;
+      const isMultiDay = from !== to;
+
+      if (dailySummaryRows.length === 0) {
+        summaryContainer.innerHTML = `
+          <div class="summary-table-wrap">
+            <div class="empty-msg">Sin actividad GPS ni entregas programadas en este rango.</div>
+          </div>
+        `;
         return;
       }
 
-      reportBody.innerHTML = filtered.map((row) => {
+      let totKm = 0, totPts = 0, totOk = 0, totPar = 0, totRech = 0, totPend = 0, totDur = 0;
+      for (const r of dailySummaryRows) {
+        totKm += r.km;
+        totPts += r.totalPuntos;
+        totOk += r.conforme;
+        totPar += r.parcial;
+        totRech += r.rechazo;
+        totPend += r.pendiente;
+        totDur += r.durationMs;
+      }
+
+      let html = '';
+
+      // Si es más de 1 día, mostrar primero Consolidado por Camioneta (Semana / Mes)
+      if (isMultiDay) {
+        const byTruck = new Map();
+        for (const r of dailySummaryRows) {
+          if (!byTruck.has(r.deviceId)) {
+            byTruck.set(r.deviceId, {
+              choferLabel: r.choferLabel,
+              dias: new Set(),
+              durationMs: 0,
+              km: 0,
+              totalPuntos: 0,
+              conforme: 0,
+              parcial: 0,
+              rechazo: 0,
+              pendiente: 0
+            });
+          }
+          const acc = byTruck.get(r.deviceId);
+          acc.dias.add(r.fecha);
+          acc.durationMs += r.durationMs;
+          acc.km += r.km;
+          acc.totalPuntos += r.totalPuntos;
+          acc.conforme += r.conforme;
+          acc.parcial += r.parcial;
+          acc.rechazo += r.rechazo;
+          acc.pendiente += r.pendiente;
+        }
+
+        const consolidated = Array.from(byTruck.values());
+        html += `
+          <div class="section-heading">
+            <span>Consolidado del Periodo (${formatDisplayDate(from)} al ${formatDisplayDate(to)})</span>
+          </div>
+          <div class="summary-table-wrap">
+            <table class="summary-table">
+              <thead>
+                <tr>
+                  <th>Camioneta / Chofer</th>
+                  <th class="num">Días</th>
+                  <th class="num">Tiempo Ruta</th>
+                  <th class="num">Kilómetros</th>
+                  <th class="num">Puntos</th>
+                  <th class="num">Conformes</th>
+                  <th class="num">Parciales</th>
+                  <th class="num">Rechazos</th>
+                  <th class="num">Pendientes</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${consolidated.map((c) => `
+                  <tr>
+                    <td><strong>${escapeHtml(c.choferLabel)}</strong></td>
+                    <td class="num">${c.dias.size}</td>
+                    <td class="num">${formatDurationMs(c.durationMs)}</td>
+                    <td class="num km-tag">${c.km.toFixed(1)} km</td>
+                    <td class="num"><strong>${c.totalPuntos}</strong></td>
+                    <td class="num num-ok">${c.conforme}</td>
+                    <td class="num num-warn">${c.parcial}</td>
+                    <td class="num num-err">${c.rechazo}</td>
+                    <td class="num num-pend">${c.pendiente}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              ${consolidated.length > 1 ? `
+                <tfoot>
+                  <tr>
+                    <td>TOTAL PERIODO</td>
+                    <td class="num">—</td>
+                    <td class="num">${formatDurationMs(totDur)}</td>
+                    <td class="num km-tag">${totKm.toFixed(1)} km</td>
+                    <td class="num">${totPts}</td>
+                    <td class="num num-ok">${totOk}</td>
+                    <td class="num num-warn">${totPar}</td>
+                    <td class="num num-err">${totRech}</td>
+                    <td class="num num-pend">${totPend}</td>
+                  </tr>
+                </tfoot>
+              ` : ''}
+            </table>
+          </div>
+        `;
+      }
+
+      // Tabla de Resumen Diario (Inicio, Fin, Horas, Km y Estados)
+      html += `
+        <div class="section-heading">
+          <span>${isMultiDay ? 'Desglose Diario de Jornadas' : 'Resumen de Jornada (Inicio, Fin, Km y Entregas)'}</span>
+          <span class="section-subnote">Inicio/Término según movimiento real o entrega confirmada</span>
+        </div>
+        <div class="summary-table-wrap">
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Camioneta / Chofer</th>
+                <th class="num">Inicio</th>
+                <th class="num">Término</th>
+                <th class="num">Tiempo</th>
+                <th class="num">Kilómetros</th>
+                <th class="num">Puntos</th>
+                <th class="num">Conformes</th>
+                <th class="num">Parciales</th>
+                <th class="num">Rechazos</th>
+                <th class="num">Pendientes</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${dailySummaryRows.map((r) => `
+                <tr>
+                  <td>${escapeHtml(formatDisplayDate(r.fecha))}</td>
+                  <td><strong>${escapeHtml(r.choferLabel)}</strong></td>
+                  <td class="num">${formatHoraMs(r.startMs)}</td>
+                  <td class="num">${formatHoraMs(r.endMs)}</td>
+                  <td class="num">${formatDurationMs(r.durationMs)}</td>
+                  <td class="num km-tag">${r.km.toFixed(1)} km</td>
+                  <td class="num"><strong>${r.totalPuntos}</strong></td>
+                  <td class="num num-ok">${r.conforme}</td>
+                  <td class="num num-warn">${r.parcial}</td>
+                  <td class="num num-err">${r.rechazo}</td>
+                  <td class="num num-pend">${r.pendiente}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+            ${dailySummaryRows.length > 1 ? `
+              <tfoot>
+                <tr>
+                  <td colspan="4">TOTAL</td>
+                  <td class="num">${formatDurationMs(totDur)}</td>
+                  <td class="num km-tag">${totKm.toFixed(1)} km</td>
+                  <td class="num">${totPts}</td>
+                  <td class="num num-ok">${totOk}</td>
+                  <td class="num num-warn">${totPar}</td>
+                  <td class="num num-err">${totRech}</td>
+                  <td class="num num-pend">${totPend}</td>
+                </tr>
+              </tfoot>
+            ` : ''}
+          </table>
+        </div>
+      `;
+
+      summaryContainer.innerHTML = html;
+    }
+
+    function renderAll() {
+      const from = dateFrom.value;
+      const to = dateTo.value;
+      const truck = truckFilter.value;
+      const q = searchInput.value.trim().toLowerCase();
+
+      deliveriesSection.classList.toggle('hidden', !chkShowDeliveries.checked);
+
+      const dateLabel = from === to
+        ? formatDisplayDate(from)
+        : `${formatDisplayDate(from)} al ${formatDisplayDate(to)}`;
+
+      reportMeta.textContent = `Fecha: ${dateLabel} • Vehículo: ${truck === 'ALL' ? 'Todos' : formatTruckLabel(truck)}${q ? ` • Filtro: "${q}"` : ''}`;
+
+      const totKm = dailySummaryRows.reduce((acc, r) => acc + r.km, 0);
+
+      const filteredEntregas = loadedEntregas.filter((r) => {
+        if (!q) return true;
+        const hay = `${r.nombre_cliente || ''} ${r.documento || ''} ${r.rut || ''} ${r.direccion || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      const total = filteredEntregas.length;
+      const countOk = filteredEntregas.filter((r) => normalizeEstado(r.estado).key === 'total').length;
+      const countPar = filteredEntregas.filter((r) => normalizeEstado(r.estado).key === 'parcial').length;
+      const countRech = filteredEntregas.filter((r) => normalizeEstado(r.estado).key === 'rechazo').length;
+      const countPend = total - countOk - countPar - countRech;
+
+      summaryPills.innerHTML = `
+        <span class="pill km">Km: ${totKm.toFixed(1)}</span>
+        <span class="pill">Puntos: ${total}</span>
+        <span class="pill total">Conformes: ${countOk}</span>
+        <span class="pill parcial">Parciales: ${countPar}</span>
+        <span class="pill rechazo">Rechazos: ${countRech}</span>
+        ${countPend > 0 ? `<span class="pill">Pendientes: ${countPend}</span>` : ''}
+      `;
+
+      renderSummaryTables();
+
+      if (!total) {
+        reportBody.innerHTML = '<div class="empty-msg">No hay puntos de entrega que coincidan con los filtros seleccionados.</div>';
+        return;
+      }
+
+      const isMultiDay = from !== to;
+
+      reportBody.innerHTML = filteredEntregas.map((row) => {
         const est = normalizeEstado(row.estado);
         const fotos = parseFotosUrls(row.fotos_urls);
         const nota = row.nota ? escapeHtml(row.nota) : 'Sin observaciones.';
@@ -453,7 +1025,7 @@
               <div>
                 <div class="delivery-name">#${escapeHtml(row.orden)} — ${escapeHtml(row.nombre_cliente)}</div>
                 <div class="delivery-sub">
-                  <b>${escapeHtml(row.device_id)}</b> • Doc: ${escapeHtml(row.documento || '—')} • RUT: ${escapeHtml(row.rut || '—')} • Hora: ${formatHora(row.entregado_at)}
+                  ${isMultiDay ? `<b>${escapeHtml(formatDisplayDate(row.fecha))}</b> • ` : ''}<b>${escapeHtml(formatTruckLabel(row.device_id))}</b> • Doc: ${escapeHtml(row.documento || '—')} • RUT: ${escapeHtml(row.rut || '—')} • Hora entrega: ${formatHoraIso(row.entregado_at)}
                   <br />${escapeHtml(row.direccion || 'Sin dirección')}
                 </div>
               </div>
@@ -476,37 +1048,95 @@
       }).join('');
     }
 
-    async function loadReport() {
-      const fecha = dateInput.value;
-      const truck = truckFilter.value;
-      reportBody.innerHTML = '<div class="empty-msg">Cargando entregas...</div>';
+    function exportSummaryCsv() {
+      if (!dailySummaryRows.length) return;
+      const headers = [
+        'Fecha', 'Camioneta_ID', 'Chofer_Camioneta', 'Hora_Inicio', 'Hora_Termino',
+        'Tiempo_Ruta', 'Kilometros', 'Puntos_Ruta', 'Conformes', 'Parciales', 'Rechazos', 'Pendientes'
+      ];
+      const lines = [headers.join(';')];
 
-      let query = db
-        .from('rutas_entregas')
-        .select('*')
-        .eq('fecha', fecha)
-        .order('device_id', { ascending: true })
-        .order('orden', { ascending: true });
-
-      if (truck !== 'ALL') query = query.eq('device_id', truck);
-
-      const { data, error } = await query;
-
-      if (error) {
-        reportBody.innerHTML = `<div class="empty-msg">Error: ${escapeHtml(error.message)}</div>`;
-        return;
+      for (const r of dailySummaryRows) {
+        const vals = [
+          formatDisplayDate(r.fecha),
+          r.deviceId,
+          r.choferLabel,
+          formatHoraMs(r.startMs),
+          formatHoraMs(r.endMs),
+          formatDurationMs(r.durationMs),
+          r.km.toFixed(2).replace('.', ','),
+          r.totalPuntos,
+          r.conforme,
+          r.parcial,
+          r.rechazo,
+          r.pendiente
+        ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`);
+        lines.push(vals.join(';'));
       }
 
-      loadedRows = data || [];
-      ensureTruckOptions(loadedRows);
-      renderRows();
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `resumen_rutas_${dateFrom.value}_a_${dateTo.value}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
 
-    document.getElementById('btnLoad').addEventListener('click', loadReport);
-    document.getElementById('btnPrint').addEventListener('click', () => window.print());
+    async function loadReport() {
+      if (!dateFrom.value) dateFrom.value = todayStr;
+      if (!dateTo.value) dateTo.value = dateFrom.value;
+      if (dateFrom.value > dateTo.value) {
+        const tmp = dateFrom.value;
+        dateFrom.value = dateTo.value;
+        dateTo.value = tmp;
+      }
+
+      const from = dateFrom.value;
+      const to = dateTo.value;
+      const truck = truckFilter.value;
+
+      btnLoad.disabled = true;
+      btnExportSummary.disabled = true;
+      summaryContainer.innerHTML = '<div class="empty-msg">Calculando resumen de jornada y kilometraje...</div>';
+      reportBody.innerHTML = '<div class="empty-msg">Cargando entregas...</div>';
+
+      try {
+        const [entregas, gpsRows] = await Promise.all([
+          fetchEntregasRange(from, to, truck),
+          fetchGpsRange(from, to, truck)
+        ]);
+
+        loadedEntregas = entregas;
+        dailySummaryRows = buildDailySummaries(entregas, gpsRows);
+
+        const allDeviceIds = new Set([
+          ...entregas.map((e) => e.device_id),
+          ...dailySummaryRows.map((r) => r.deviceId)
+        ]);
+        ensureTruckOptions(allDeviceIds);
+
+        btnExportSummary.disabled = dailySummaryRows.length === 0;
+        renderAll();
+      } catch (err) {
+        summaryContainer.innerHTML = `<div class="empty-msg">Error al cargar resumen: ${escapeHtml(err.message)}</div>`;
+        reportBody.innerHTML = '';
+      } finally {
+        btnLoad.disabled = false;
+      }
+    }
+
+    btnLoad.addEventListener('click', loadReport);
+    btnExportSummary.addEventListener('click', exportSummaryCsv);
+    btnPrint.addEventListener('click', () => window.print());
     truckFilter.addEventListener('change', loadReport);
-    dateInput.addEventListener('change', loadReport);
-    searchInput.addEventListener('input', renderRows);
+    dateFrom.addEventListener('change', () => {
+      if (dateTo.value < dateFrom.value) dateTo.value = dateFrom.value;
+      loadReport();
+    });
+    dateTo.addEventListener('change', loadReport);
+    searchInput.addEventListener('input', renderAll);
+    chkShowDeliveries.addEventListener('change', renderAll);
 
     loadReport();
   </script>
